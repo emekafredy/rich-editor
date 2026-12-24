@@ -4,6 +4,7 @@ import { Route, Routes, useNavigate } from "react-router-dom";
 import { Footer } from "./components/Layouts/Footer";
 import { Header } from "./components/Layouts/Header";
 import { useTheme } from "./context/ThemeProvider";
+import { DocsPage } from "./views/Docs";
 import { LandingPage } from "./views/Landing";
 import { NoteDetailsPage } from "./views/Note";
 import { NotesPage } from "./views/Notes";
@@ -56,6 +57,7 @@ function App() {
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/editor/:id" element={<QuillEditor />} />
         <Route path="/note/:id" element={<NoteDetailsPage />} />
+        <Route path="/docs" element={<DocsPage />} />
       </Routes>
       <Footer />
     </div>

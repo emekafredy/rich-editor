@@ -1,0 +1,210 @@
+import { Link } from "react-router-dom";
+
+const sections = [
+  { id: "getting-started", title: "Getting started" },
+  { id: "writing", title: "Writing notes" },
+  { id: "media", title: "Media and embeds" },
+  { id: "organizing", title: "Organizing notes" },
+  { id: "saving", title: "Saving and backup" },
+  { id: "shortcuts", title: "Keyboard shortcuts" },
+];
+
+export const DocsPage: React.FC = () => {
+  return (
+    <div className="min-h-screen bg-gray-50 pt-24 px-6 transition-colors duration-300 mt-8 mb-20 dark:bg-gray-900">
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 lg:flex-row">
+        <aside className="lg:w-56 lg:shrink-0">
+          <div className="lg:sticky lg:top-28">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              On this page
+            </p>
+            <nav className="flex flex-col gap-2">
+              {sections.map((section) => (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  className="text-sm text-gray-600 transition-colors duration-300 hover:text-purple-600 dark:text-gray-400 dark:hover:text-purple-400"
+                >
+                  {section.title}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </aside>
+
+        <article className="min-w-0 flex-1">
+          <p className="mb-2 text-sm font-medium text-purple-600 dark:text-purple-400">
+            Documentation
+          </p>
+          <h1 className="mb-4 text-4xl font-bold text-gray-800 dark:text-gray-400">
+            Editor
+          </h1>
+          <p className="mb-10 max-w-3xl text-lg leading-relaxed text-gray-600 dark:text-gray-300">
+            Editor is a local-first notes app. You can write rich notes, embed
+            media, and organize everything in this browser. Notes stay on your
+            device unless you export a backup.
+          </p>
+
+          <section id="getting-started" className="mb-12 scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Getting started
+            </h2>
+            <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              Create a note from the home page or My Notes, give it a title, and
+              start writing. Save the note to open it in read view. From there
+              you can edit, pin, tag, duplicate, or move it to trash.
+            </p>
+            <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
+              <li>
+                <Link
+                  to="/editor"
+                  className="text-purple-600 hover:underline dark:text-purple-400"
+                >
+                  Create a note
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/notes"
+                  className="text-purple-600 hover:underline dark:text-purple-400"
+                >
+                  Browse My Notes
+                </Link>
+              </li>
+              <li>Use the theme button in the header to switch light and dark mode.</li>
+            </ul>
+          </section>
+
+          <section id="writing" className="mb-12 scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Writing notes
+            </h2>
+            <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              The editor supports everyday formatting: headings, fonts, colors,
+              lists, alignment, quotes, code, and links. You can also add
+              checklists and tables, undo or redo changes, and find or replace
+              text in the current note.
+            </p>
+            <p className="leading-relaxed text-gray-600 dark:text-gray-300">
+              Markdown shortcuts work as you type. Start a line with{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                #
+              </code>{" "}
+              for a heading,{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                -
+              </code>{" "}
+              for a list,{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                []
+              </code>{" "}
+              for a checklist, or{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                &gt;
+              </code>{" "}
+              for a quote. The editor also shows word count, character count,
+              and estimated reading time. Notes can be up to 1,000 words.
+            </p>
+          </section>
+
+          <section id="media" className="mb-12 scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Media and embeds
+            </h2>
+            <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              Notes can include images, videos, social posts, and link previews.
+              Add an image by uploading a file, pasting it, dropping it into the
+              editor, or using an image URL. Click an image to resize it or add
+              a caption.
+            </p>
+            <p className="leading-relaxed text-gray-600 dark:text-gray-300">
+              YouTube and Vimeo links can be embedded as videos. Social embeds
+              support Twitter/X, Facebook, Instagram, and TikTok. Link previews
+              turn a URL into a compact card with the page title and summary.
+              Use the remove button on a block to take it out of the note.
+            </p>
+          </section>
+
+          <section id="organizing" className="mb-12 scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Organizing notes
+            </h2>
+            <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              My Notes is the home for your notebook. Search looks through
+              titles, note text, and tags. You can sort by last updated, date
+              created, or title, and filter the list by tag.
+            </p>
+            <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
+              <li>Pin important notes so they stay at the top of the list.</li>
+              <li>Add tags while writing or from the note details page.</li>
+              <li>Duplicate a note when you want a copy to edit separately.</li>
+              <li>
+                Delete moves a note to Trash. Restore it later, or delete it
+                forever.
+              </li>
+            </ul>
+          </section>
+
+          <section id="saving" className="mb-12 scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Saving and backup
+            </h2>
+            <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              Drafts autosave while you write. Existing notes also autosave
+              after you start editing. If you leave with unsaved changes, the
+              app asks you to confirm first.
+            </p>
+            <p className="leading-relaxed text-gray-600 dark:text-gray-300">
+              From the editor you can copy or download a note as HTML or
+              Markdown, or print it to PDF. From My Notes, Backup downloads all
+              notes as a JSON file, and Restore imports that file back into this
+              browser.
+            </p>
+          </section>
+
+          <section id="shortcuts" className="scroll-mt-28">
+            <h2 className="mb-3 text-2xl font-bold text-gray-800 dark:text-gray-300">
+              Keyboard shortcuts
+            </h2>
+            <div className="overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Shortcut</th>
+                    <th className="px-4 py-3 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200 bg-white text-gray-600 dark:divide-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
+                      Cmd/Ctrl + N
+                    </td>
+                    <td className="px-4 py-3">Create a new note</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
+                      Cmd/Ctrl + K
+                    </td>
+                    <td className="px-4 py-3">Search notes</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
+                      Cmd/Ctrl + S
+                    </td>
+                    <td className="px-4 py-3">Save the current note</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
+                      Cmd/Ctrl + F
+                    </td>
+                    <td className="px-4 py-3">Find and replace in the editor</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </article>
+      </div>
+    </div>
+  );
+};
