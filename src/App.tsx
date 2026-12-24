@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { Footer } from "./components/Layouts/Footer";
 import { Header } from "./components/Layouts/Header";
@@ -9,6 +9,24 @@ import { LandingPage } from "./views/Landing";
 import { NoteDetailsPage } from "./views/Note";
 import { NotesPage } from "./views/Notes";
 import { QuillEditor } from "./views/TextEditor";
+
+const ScrollToTop = () => {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
+
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  return null;
+};
 
 const AppShortcuts = () => {
   const navigate = useNavigate();
@@ -50,6 +68,7 @@ function App() {
       }`}
     >
       <AppShortcuts />
+      <ScrollToTop />
       <Header />
       <Routes>
         <Route path="/" element={<LandingPage />} />
