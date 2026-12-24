@@ -187,6 +187,102 @@ body {
   display: none !important;
 }
 
+.note-export-root {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+  padding: 32px;
+  background: #ffffff;
+  color: #111827;
+  font-family: "Open Sans", sans-serif;
+  line-height: 1.6;
+}
+
+.note-export-root h1 {
+  font-size: 28px;
+  margin: 0 0 20px;
+  color: #111827;
+}
+
+.note-export-root h2,
+.note-export-root h3,
+.note-export-root h4,
+.note-export-root h5,
+.note-export-root h6 {
+  color: #111827;
+  margin: 16px 0 8px;
+}
+
+.note-export-root p,
+.note-export-root li,
+.note-export-root blockquote {
+  color: #1f2937;
+}
+
+.note-export-root img {
+  max-width: 100%;
+  height: auto;
+}
+
+.note-export-root table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+}
+
+.note-export-root th,
+.note-export-root td {
+  border: 1px solid #d1d5db;
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-export-root th {
+  background: #f3f4f6;
+  font-weight: 600;
+}
+
+.note-export-root .ql-link-preview-card {
+  display: flex;
+  gap: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  margin: 16px 0;
+}
+
+.note-export-root .ql-link-preview-image {
+  width: 128px;
+  height: 96px;
+  object-fit: cover;
+}
+
+.note-export-root .ql-link-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  font-size: 14px;
+}
+
+.note-export-root ul[data-checked="true"],
+.note-export-root ul[data-checked="false"],
+.note-export-root li[data-checked] {
+  list-style: none;
+}
+
+.note-export-root li[data-checked="true"]::before {
+  content: "☑ ";
+}
+
+.note-export-root li[data-checked="false"]::before {
+  content: "☐ ";
+}
+
 @media print {
   header,
   footer,

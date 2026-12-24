@@ -138,19 +138,27 @@ export const isValidImageUrl = (url: string): boolean => {
   }
 };
 
+export const downloadBlob = (filename: string, blob: Blob): void => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 export const downloadFile = (
   filename: string,
   content: string,
   type: string
 ): void => {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(filename, new Blob([content], { type }));
 };
+
+export const safeNoteFilename = (title: string): string =>
+  (title.trim() || "Untitled").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
 
 const nodeToMarkdown = (node: Node): string => {
   if (node.nodeType === Node.TEXT_NODE) {

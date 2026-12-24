@@ -379,7 +379,7 @@ export const NotesPage: React.FC = () => {
                 <div
                   key={note.id}
                   onClick={() => navigate(`/note/${note.id}`)}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer transform hover:-translate-y-1"
+                  className="flex h-full flex-col bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer transform hover:-translate-y-1"
                 >
                   {thumbnail && (
                     <img
@@ -388,7 +388,7 @@ export const NotesPage: React.FC = () => {
                       className="h-36 w-full object-cover"
                     />
                   )}
-                  <div className="p-6">
+                  <div className="flex flex-1 flex-col p-6">
                     <div className="mb-2 flex items-start justify-between gap-2">
                       <h3 className="text-xl font-bold text-gray-800 dark:text-gray-400 truncate">
                         {note.title || "Untitled"}
@@ -420,7 +420,7 @@ export const NotesPage: React.FC = () => {
                         ))}
                       </div>
                     )}
-                    <div className="flex justify-between items-center gap-2">
+                    <div className="mt-auto flex justify-between items-center gap-2">
                       <span className="text-xs text-gray-500 dark:text-gray-400">
                         {new Date(
                           view === "trash" && note.deletedAt

@@ -52,7 +52,7 @@ export const DocsPage: React.FC = () => {
             <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
               Create a note from the home page or My Notes, give it a title, and
               start writing. Save the note to open it in read view. From there
-              you can edit, pin, tag, duplicate, or move it to trash.
+              you can edit, pin, tag, duplicate, download, or move it to trash.
             </p>
             <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
               <li>
@@ -160,11 +160,12 @@ export const DocsPage: React.FC = () => {
               app asks you to confirm first.
             </p>
             <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-              From the editor you can copy or download a note as HTML or
-              Markdown, or print it to PDF. From My Notes, open Actions to
-              export notes as a JSON file or import notes from a JSON file. The
-              import dialog includes a template, and format errors are shown if
-              a file cannot be imported.
+              Open a saved note and use Download to save it as a PDF or Word
+              file. From the editor you can also copy or download a note as HTML
+              or Markdown, download PDF or Word, or print it. From My Notes,
+              open Actions to export notes as a JSON file or import notes from a
+              JSON file. The import dialog includes a template, and format
+              errors are shown if a file cannot be imported.
             </p>
           </section>
 

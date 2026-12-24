@@ -2,6 +2,7 @@ import { ArrowLeft, Copy, Edit3, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { DownloadNoteMenu } from "../../components/DownloadNoteMenu";
 import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
 import { registerEditorBlots } from "../../components/Editor/registerBlots";
 import { TagInput } from "../../components/TagInput";
@@ -185,7 +186,12 @@ export const NoteDetailsPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex gap-2 float-right mt-4">
+        <div className="flex gap-2 float-right mt-4 items-center">
+          <DownloadNoteMenu
+            title={note.title}
+            content={note.content}
+            menuClassName="absolute right-0 bottom-full z-20 mb-2 w-44 rounded-lg border border-gray-300 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+          />
           {note.deletedAt ? (
             <button
               onClick={handleRestore}

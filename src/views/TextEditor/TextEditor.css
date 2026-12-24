@@ -109,7 +109,7 @@
 }
 
 .export-item {
-  @apply block w-full rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-200 dark:hover:bg-gray-700;
+  @apply block w-full rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-100 dark:hover:bg-gray-700;
 }
 
 .rich-text-editor .ql-editor .ql-table-embed,

@@ -6,6 +6,7 @@ import RichTextEditor from "../../components/Editor";
 import { Button } from "../../components/Forms";
 import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
+import { downloadNoteDocx, downloadNotePdf } from "../../note-download";
 import {
   clearDraft,
   downloadFile,
@@ -254,6 +255,32 @@ export const QuillEditor = () => {
     window.print();
   };
 
+  const exportPdf = async () => {
+    setExportOpen(false);
+    try {
+      setDraftStatus("Preparing PDF...");
+      await downloadNotePdf({ title, content: richTextValue });
+      setDraftStatus("PDF downloaded");
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      setDraftStatus("Could not download PDF");
+      alert("Could not download this note as PDF. Please try again.");
+    }
+  };
+
+  const exportDocx = async () => {
+    setExportOpen(false);
+    try {
+      setDraftStatus("Preparing Word file...");
+      await downloadNoteDocx({ title, content: richTextValue });
+      setDraftStatus("Word file downloaded");
+    } catch (error) {
+      console.error("Error downloading Word file:", error);
+      setDraftStatus("Could not download Word file");
+      alert("Could not download this note as Word. Please try again.");
+    }
+  };
+
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     setTitle(e.target.value);
   };
@@ -328,7 +355,7 @@ export const QuillEditor = () => {
               Export
             </button>
             {exportOpen && (
-              <div className="absolute left-0 z-20 mt-2 w-48 rounded-lg border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+              <div className="absolute left-0 z-20 mt-2 w-52 rounded-lg border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                 <button type="button" className="export-item" onClick={copyHtml}>
                   Copy HTML
                 </button>
@@ -340,6 +367,12 @@ export const QuillEditor = () => {
                 </button>
                 <button type="button" className="export-item" onClick={exportMarkdown}>
                   Download Markdown
+                </button>
+                <button type="button" className="export-item" onClick={exportPdf}>
+                  Download PDF
+                </button>
+                <button type="button" className="export-item" onClick={exportDocx}>
+                  Download Word
                 </button>
                 <button type="button" className="export-item" onClick={printNote}>
                   Print / PDF
