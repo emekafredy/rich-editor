@@ -50,6 +50,60 @@ export const getWordsCount = (text: string): number => {
   return trimmed.split(/\s+/).length;
 };
 
+export const stripHtml = (html: string): string => {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+};
+
+export const getFirstImageSrc = (html: string): string => {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return doc.querySelector("img")?.getAttribute("src") || "";
+};
+
+export const formatHumanDate = (value: string): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  const diffMs = date.getTime() - Date.now();
+  const absMs = Math.abs(diffMs);
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+  if (absMs < minute) return formatter.format(Math.round(diffMs / 1000), "second");
+  if (absMs < hour) return formatter.format(Math.round(diffMs / minute), "minute");
+  if (absMs < day) return formatter.format(Math.round(diffMs / hour), "hour");
+  if (absMs < 7 * day) return formatter.format(Math.round(diffMs / day), "day");
+
+  return date.toLocaleString(undefined, {
+    month: "long",
+    day: "numeric",
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+export const normalizeTags = (tags: unknown): string[] => {
+  if (!Array.isArray(tags)) return [];
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  tags.forEach((tag) => {
+    if (typeof tag !== "string") return;
+    const value = tag.trim();
+    if (!value) return;
+    const key = value.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    normalized.push(value);
+  });
+
+  return normalized;
+};
+
 export const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, "&amp;")
@@ -167,6 +221,7 @@ export const htmlToMarkdown = (html: string): string => {
 export type NoteDraft = {
   title: string;
   content: string;
+  tags?: string[];
   updatedAt: string;
 };
 

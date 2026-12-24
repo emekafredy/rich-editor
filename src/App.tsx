@@ -1,4 +1,5 @@
-import { Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Route, Routes, useNavigate } from "react-router-dom";
 
 import { Footer } from "./components/Layouts/Footer";
 import { Header } from "./components/Layouts/Header";
@@ -7,6 +8,36 @@ import { LandingPage } from "./views/Landing";
 import { NoteDetailsPage } from "./views/Note";
 import { NotesPage } from "./views/Notes";
 import { QuillEditor } from "./views/TextEditor";
+
+const AppShortcuts = () => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "n") {
+        event.preventDefault();
+        const next = new CustomEvent("app-new-note", { cancelable: true });
+        if (window.dispatchEvent(next)) navigate("/editor");
+      }
+
+      if (key === "k") {
+        event.preventDefault();
+        navigate("/notes", { state: { focusSearch: true } });
+        window.setTimeout(() => {
+          window.dispatchEvent(new Event("focus-notes-search"));
+        }, 0);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigate]);
+
+  return null;
+};
 
 function App() {
   const { theme } = useTheme();
@@ -17,6 +48,7 @@ function App() {
         theme === "dark" ? "bg-gray-900" : "bg-gray-50"
       }`}
     >
+      <AppShortcuts />
       <Header />
       <Routes>
         <Route path="/" element={<LandingPage />} />

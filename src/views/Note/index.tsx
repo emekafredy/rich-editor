@@ -1,22 +1,31 @@
-import { ArrowLeft, Edit3, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Edit3, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
 import { registerEditorBlots } from "../../components/Editor/registerBlots";
+import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
 import { Note } from "../../types/note";
+import { formatHumanDate } from "../../utils";
 
 registerEditorBlots();
 
 export const NoteDetailsPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { getNote, deleteNote } = useNotes();
+  const {
+    getNote,
+    deleteNote,
+    restoreNote,
+    permanentlyDeleteNote,
+    duplicateNote,
+    togglePin,
+    updateNoteTags,
+  } = useNotes();
 
   const [note, setNote] = useState<Note | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [deleteConfirm, setDeleteConfirm] = useState<boolean>(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -46,17 +55,41 @@ export const NoteDetailsPage: React.FC = () => {
     if (!note) return;
 
     try {
-      if (deleteConfirm) {
-        await deleteNote(note.id);
-        navigate("/notes");
+      if (note.deletedAt) {
+        await permanentlyDeleteNote(note.id);
       } else {
-        setDeleteConfirm(true);
-        setTimeout(() => setDeleteConfirm(false), 3000);
+        await deleteNote(note.id);
       }
+      navigate("/notes");
     } catch (error) {
       console.error("Error deleting note:", error);
       alert("Failed to delete note. Please try again.");
     }
+  };
+
+  const handleRestore = async (): Promise<void> => {
+    if (!note) return;
+    await restoreNote(note.id);
+    const restored = await getNote(note.id);
+    setNote(restored);
+  };
+
+  const handleDuplicate = async (): Promise<void> => {
+    if (!note) return;
+    const copy = await duplicateNote(note.id);
+    navigate(`/note/${copy.id}`);
+  };
+
+  const handleTogglePin = async (): Promise<void> => {
+    if (!note || note.deletedAt) return;
+    await togglePin(note.id);
+    setNote({ ...note, pinned: !note.pinned });
+  };
+
+  const handleTagsChange = async (tags: string[]): Promise<void> => {
+    if (!note || note.deletedAt) return;
+    await updateNoteTags(note.id, tags);
+    setNote({ ...note, tags });
   };
 
   if (loading) {
@@ -102,39 +135,101 @@ export const NoteDetailsPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 overflow-hidden transition-colors duration-300">
-          <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-400 mb-4 break-words">
-            {note.title || "Untitled"}
-          </h1>
-          <div className="text-sm text-gray-500 dark:text-gray-400 mb-8 flex gap-4">
-            <span>Created: {new Date(note.createdAt).toLocaleString()}</span>
-            <span>Updated: {new Date(note.updatedAt).toLocaleString()}</span>
+        {note.deletedAt && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+            This note is in the trash. Restore it to edit, or delete it forever.
           </div>
+        )}
+
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 overflow-hidden transition-colors duration-300">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-400 break-words">
+              {note.title || "Untitled"}
+            </h1>
+            {note.pinned && !note.deletedAt && (
+              <Pin
+                size={20}
+                className="mt-2 shrink-0 text-purple-600 dark:text-purple-400"
+              />
+            )}
+          </div>
+          <div className="text-sm text-gray-500 dark:text-gray-400 mb-4 flex flex-wrap gap-4">
+            <span title={new Date(note.createdAt).toLocaleString()}>
+              Created: {formatHumanDate(note.createdAt)}
+            </span>
+            <span title={new Date(note.updatedAt).toLocaleString()}>
+              Updated: {formatHumanDate(note.updatedAt)}
+            </span>
+          </div>
+          {!note.deletedAt && (
+            <div className="mb-8">
+              <TagInput tags={note.tags} onChange={handleTagsChange} />
+            </div>
+          )}
+          {note.deletedAt && note.tags.length > 0 && (
+            <div className="mb-8 flex flex-wrap gap-2">
+              {note.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-medium text-purple-800 dark:bg-purple-900 dark:text-purple-100"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
           <div
             ref={contentRef}
-            className="prose prose-purple dark:prose-invert max-w-none overflow-hidden break-words text-gray-800 dark:text-gray-200"
+            className="prose prose-purple dark:prose-invert max-w-none overflow-hidden break-words text-gray-800 dark:text-gray-100"
             dangerouslySetInnerHTML={{ __html: note.content }}
           />
         </div>
 
         <div className="flex gap-2 float-right mt-4">
-          <button
-            onClick={() => navigate(`/editor/${note.id}`)}
-            className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
-          >
-            <Edit3 size={16} className="text-purple-600" />
-          </button>
+          {note.deletedAt ? (
+            <button
+              onClick={handleRestore}
+              className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+              aria-label="Restore note"
+            >
+              <RotateCcw size={16} className="text-purple-600" />
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={handleTogglePin}
+                className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+                aria-label={note.pinned ? "Unpin note" : "Pin note"}
+              >
+                <Pin
+                  size={16}
+                  className={
+                    note.pinned ? "text-purple-600" : "text-gray-500"
+                  }
+                />
+              </button>
+              <button
+                onClick={handleDuplicate}
+                className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+                aria-label="Duplicate note"
+              >
+                <Copy size={16} className="text-purple-600" />
+              </button>
+              <button
+                onClick={() => navigate(`/editor/${note.id}`)}
+                className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+                aria-label="Edit note"
+              >
+                <Edit3 size={16} className="text-purple-600" />
+              </button>
+            </>
+          )}
           <button
             onClick={handleDelete}
-            className={`px-4 py-2 ${
-              deleteConfirm && "bg-red-600 hover:bg-red-700"
-            } text-gray-300 rounded-lg font-semibold transition-all duration-300 flex items-center gap-2`}
+            className="px-4 py-2 text-gray-300 rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+            aria-label={note.deletedAt ? "Delete forever" : "Move note to trash"}
           >
-            <Trash2
-              size={16}
-              className={deleteConfirm ? "text-gray-300" : "text-red-600"}
-            />
-            {deleteConfirm && "Confirm Delete"}
+            <Trash2 size={16} className="text-red-600" />
           </button>
         </div>
       </div>

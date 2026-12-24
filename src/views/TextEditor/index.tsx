@@ -4,12 +4,14 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import RichTextEditor from "../../components/Editor";
 import { Button } from "../../components/Forms";
+import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
 import {
   clearDraft,
   downloadFile,
   htmlToMarkdown,
   loadDraft,
+  normalizeTags,
   saveDraft,
 } from "../../utils";
 
@@ -21,18 +23,20 @@ export const QuillEditor = () => {
   const { id } = useParams<{ id: string }>();
 
   const [title, setTitle] = useState<string>("");
+  const [tags, setTags] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [richTextValue, setRichTextValue] = useState<string>("");
   const [draftStatus, setDraftStatus] = useState<string>("");
   const [draftRestored, setDraftRestored] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const savedSnapshotRef = useRef({ title: "", content: "" });
+  const savedSnapshotRef = useRef({ title: "", content: "", tags: [] as string[] });
   const autosaveTimerRef = useRef<number | null>(null);
 
   const isDirty =
     title !== savedSnapshotRef.current.title ||
-    richTextValue !== savedSnapshotRef.current.content;
+    richTextValue !== savedSnapshotRef.current.content ||
+    tags.join("\0") !== savedSnapshotRef.current.tags.join("\0");
   const saveNoteRef = useRef(saveNote);
   saveNoteRef.current = saveNote;
 
@@ -43,9 +47,10 @@ export const QuillEditor = () => {
     }
 
     const draft = loadDraft();
-    if (draft && (draft.title || draft.content)) {
+    if (draft && (draft.title || draft.content || draft.tags?.length)) {
       setTitle(draft.title);
       setRichTextValue(draft.content);
+      setTags(normalizeTags(draft.tags));
       setDraftRestored(true);
       setDraftStatus("Draft restored");
     }
@@ -58,8 +63,19 @@ export const QuillEditor = () => {
       event.returnValue = "";
     };
 
+    const onNewNote = (event: Event) => {
+      if (!isDirty) return;
+      if (!window.confirm("You have unsaved changes. Leave anyway?")) {
+        event.preventDefault();
+      }
+    };
+
     window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("app-new-note", onNewNote);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("app-new-note", onNewNote);
+    };
   }, [isDirty]);
 
   useEffect(() => {
@@ -84,17 +100,19 @@ export const QuillEditor = () => {
     setDraftStatus("Saving draft...");
     autosaveTimerRef.current = window.setTimeout(async () => {
       try {
-        saveDraft({ title, content: richTextValue }, id);
+        saveDraft({ title, content: richTextValue, tags }, id);
 
         if (id && isEditing && richTextValue.trim() !== "") {
           await saveNoteRef.current({
             id,
             title: title.trim() || "Untitled",
             content: richTextValue,
+            tags,
           });
           savedSnapshotRef.current = {
             title: title.trim() || "Untitled",
             content: richTextValue,
+            tags,
           };
           setDraftStatus("Autosaved");
           return;
@@ -112,7 +130,7 @@ export const QuillEditor = () => {
         window.clearTimeout(autosaveTimerRef.current);
       }
     };
-  }, [title, richTextValue, id, isEditing, isDirty]);
+  }, [title, richTextValue, tags, id, isEditing, isDirty]);
 
   const loadNoteForEditing = async (): Promise<void> => {
     try {
@@ -126,12 +144,17 @@ export const QuillEditor = () => {
 
         const nextTitle = useDraft ? draft.title : note.title;
         const nextContent = useDraft ? draft.content : note.content;
+        const nextTags = useDraft
+          ? normalizeTags(draft.tags ?? note.tags)
+          : note.tags;
 
         setTitle(nextTitle);
         setRichTextValue(nextContent);
+        setTags(nextTags);
         savedSnapshotRef.current = {
           title: note.title,
           content: note.content,
+          tags: note.tags,
         };
         setIsEditing(true);
         setDraftRestored(Boolean(useDraft));
@@ -153,6 +176,7 @@ export const QuillEditor = () => {
         id: isEditing ? id : undefined,
         title: title.trim() || "Untitled",
         content: richTextValue,
+        tags,
       };
 
       const savedNote = await saveNote(noteData);
@@ -161,6 +185,7 @@ export const QuillEditor = () => {
       savedSnapshotRef.current = {
         title: savedNote.title,
         content: savedNote.content,
+        tags: savedNote.tags,
       };
       navigate(`/note/${savedNote.id}`);
     } catch (error) {
@@ -187,9 +212,11 @@ export const QuillEditor = () => {
     if (!id) {
       setTitle("");
       setRichTextValue("");
+      setTags([]);
     } else {
       setTitle(savedSnapshotRef.current.title);
       setRichTextValue(savedSnapshotRef.current.content);
+      setTags(savedSnapshotRef.current.tags);
     }
     setDraftRestored(false);
     setDraftStatus("");
@@ -281,6 +308,9 @@ export const QuillEditor = () => {
               placeholder="Add note title..."
               className="w-full text-2xl sm:text-3xl font-bold bg-transparent border-0 focus:outline-none focus:ring-0 placeholder-gray-400 dark:placeholder-gray-500 text-gray-900 dark:text-white transition-colors duration-200"
             />
+            <div className="mt-4">
+              <TagInput tags={tags} onChange={setTags} />
+            </div>
           </div>
 
           <div className="editor-container">
