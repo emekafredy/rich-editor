@@ -24,7 +24,7 @@ export type ButtonType = {
   disabled?: boolean;
 };
 
-type SupportedProvidersType =
+export type SupportedProvidersType =
   | "youtube"
   | "vimeo"
   | "twitter"

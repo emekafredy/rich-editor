@@ -34,7 +34,7 @@ export const validateUrl = (
   const providerRegexMap: Record<SupportedProvidersType, RegExp> = {
     youtube: /youtube\.com/,
     vimeo: /vimeo\.com/,
-    twitter: /twitter\.com/,
+    twitter: /(twitter\.com|x\.com)/,
     facebook: /facebook\.com/,
     instagram: /instagram\.com/,
     tiktok: /tiktok\.com/,
@@ -45,9 +45,23 @@ export const validateUrl = (
 };
 
 export const getWordsCount = (text: string): number => {
-  text = text.trim();
-  const wordCount = text?.split(/\s+/).length;
-  const spaceCount = (text.match(/\s/g) || []).length;
-
-  return wordCount + spaceCount;
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
 };
+
+export const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+export const readFileAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });

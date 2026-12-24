@@ -28,7 +28,7 @@ export const Input: FC<InputType> = ({
         id={formTitle}
         type={inputType}
         placeholder=""
-        defaultValue={value}
+        value={value ?? ""}
         onChange={(e: any) => handleChange(e)}
         required
       />

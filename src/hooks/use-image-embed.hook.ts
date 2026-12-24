@@ -1,36 +1,65 @@
-import { useState } from "react";
-import { Quill } from "react-quill";
+import { RefObject, useState } from "react";
+import ReactQuill from "react-quill";
+import { readFileAsDataUrl } from "../utils";
 
-export const useImageEmbed = (quillRef: any) => {
+const MAX_IMAGE_SIZE_BYTES = 1_500_000;
+
+export const useImageEmbed = (quillRef: RefObject<ReactQuill>) => {
   const [imageUploadModalOpen, setImageUploadModalOpen] =
     useState<boolean>(false);
   const [imageFile, setImageFile] = useState<File | undefined>();
+  const [imageError, setImageError] = useState<string>("");
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
-    if (!fileList) return;
+    if (!fileList?.[0]) return;
 
-    setImageFile(fileList[0] as any);
+    setImageFile(fileList[0]);
+    setImageError("");
+  };
+
+  const resetImageUpload = () => {
+    setImageFile(undefined);
+    setImageError("");
   };
 
   const handleEmbedImage = async () => {
-    const editor = (quillRef.current as any).getEditor();
+    const file = imageFile;
 
-    const file = imageFile && imageFile;
-    if ((file as File).size > 1500000) return null;
-    const range = editor.getSelection(true);
+    if (!file) {
+      setImageError("Please choose a PNG or JPEG image.");
+      return;
+    }
 
-    if (/^image\//.test((file as File).type)) {
+    if (!/^image\/(png|jpeg)$/.test(file.type)) {
+      setImageError("Only PNG and JPEG images are supported.");
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setImageError("Image must be 1.5 MB or smaller.");
+      return;
+    }
+
+    try {
+      const editor = quillRef.current?.getEditor();
+      if (!editor) {
+        setImageError("Editor is not ready. Please try again.");
+        return;
+      }
+      const range = editor.getSelection(true);
+      const dataUrl = await readFileAsDataUrl(file);
+
       editor.insertText(range.index, "\n");
-      const Image = Quill.import("formats/image");
-      const url = URL.createObjectURL(file as File);
-      Image.sanitize = (url) => url;
+      editor.insertEmbed(range.index + 1, "image", dataUrl);
+      editor.insertText(range.index + 2, "\n");
+      editor.setSelection(range.index + 3, 0);
 
-      editor.insertEmbed(range.index + 1, "image", url);
-      editor.insertText(range.index + 3, "\n");
+      resetImageUpload();
       setImageUploadModalOpen(false);
-    } else {
-      console.log("error happened");
+    } catch (error) {
+      console.error("Error embedding image:", error);
+      setImageError("Could not read that image. Please try another file.");
     }
   };
 
@@ -39,7 +68,10 @@ export const useImageEmbed = (quillRef: any) => {
     setImageUploadModalOpen,
     imageFile,
     setImageFile,
+    imageError,
+    setImageError,
     onFileChange,
     handleEmbedImage,
+    resetImageUpload,
   };
 };

@@ -10,6 +10,7 @@ export const ImageUploadModal: FC<ImageUploadModalType> = ({
   file,
   onFileChange,
   handleEmbedImage,
+  error,
 }) => {
   return (
     <>
@@ -54,6 +55,9 @@ export const ImageUploadModal: FC<ImageUploadModalType> = ({
               </div>
             )}
           </label>
+          {error && (
+            <p className="text-red-500 text-xs font-medium mb-2">{error}</p>
+          )}
         </Modal>
       )}
     </>

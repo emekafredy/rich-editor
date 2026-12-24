@@ -1,10 +1,11 @@
-import React, { useMemo, useRef, useState } from "react";
-import ReactQuill, { Quill } from "react-quill";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import ReactQuill from "react-quill";
 
 // components
-import Counter from "./Counter";
 import { EmbedOptionsMenu } from "./EmbedOptionsMenu";
+import { hydrateSocialEmbeds } from "./hydrateSocialEmbeds";
 import { ImageUploadModal } from "./ImageUploadModal";
+import { registerEditorBlots } from "./registerBlots";
 import { SocialMediaEmbedModal } from "./SocialMediaEmbedModal";
 import { VideoEmbedModal } from "./VideoEmbedModal";
 
@@ -17,14 +18,25 @@ import { useVideoEmbed } from "../../hooks/use-video-embed.hook";
 import "react-quill/dist/quill.snow.css";
 import { formats, toolbarOptions } from "../../editor-tools";
 import { RichTextEditorType } from "../../types/editor";
+import { getWordsCount } from "../../utils";
 
-Quill.register("modules/counter", Counter);
+registerEditorBlots();
+
 const TEXT_LIMIT = 1000;
 
+type EditorInstance = {
+  getText: () => string;
+  getContents: () => unknown;
+  setContents: (delta: unknown, source?: string) => void;
+  root: HTMLElement;
+};
+
 const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
-  const quillRef = useRef(null);
-  const countRef = useRef(null);
+  const quillRef = useRef<ReactQuill | null>(null);
+  const lastValidDeltaRef = useRef<unknown>(null);
+  const previousCountRef = useRef(0);
   const [showEmbedMenu, setShowEmbedMenu] = useState<boolean>(false);
+  const [wordCount, setWordCount] = useState(0);
 
   const {
     errors,
@@ -41,10 +53,12 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
 
   const {
     imageFile,
+    imageError,
     onFileChange,
     handleEmbedImage,
     imageUploadModalOpen,
     setImageUploadModalOpen,
+    resetImageUpload,
   } = useImageEmbed(quillRef);
 
   const {
@@ -62,28 +76,73 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
 
   const modules = useMemo(
     () => ({
-      counter: {
-        container: "#counter",
-        unit: "word",
-      },
       toolbar: {
         container: toolbarOptions,
         handlers: {
-          video: () => setVideoEmbedModalOpen(!videoEmbedModalOpen),
-          image: () => setImageUploadModalOpen(!imageUploadModalOpen),
+          video: () => setVideoEmbedModalOpen(true),
+          image: () => setImageUploadModalOpen(true),
         },
       },
     }),
     []
   );
 
-  const limitReached =
-    countRef.current &&
-    Number((countRef.current as any)?.innerHTML) >= TEXT_LIMIT;
-  const checkCharacterCount = (event) => {
-    if (limitReached && event.key !== "Backspace") {
-      event.preventDefault();
+  const limitReached = wordCount >= TEXT_LIMIT;
+
+  const syncWordCount = (editor: EditorInstance) => {
+    const count = getWordsCount(editor.getText());
+    previousCountRef.current = count;
+    lastValidDeltaRef.current = editor.getContents();
+    setWordCount(count);
+    return count;
+  };
+
+  useEffect(() => {
+    const editor = quillRef.current?.getEditor() as EditorInstance | undefined;
+    if (!editor) return;
+
+    syncWordCount(editor);
+    hydrateSocialEmbeds(editor.root);
+  }, [value]);
+
+  const handleEditorChange = (
+    _content: string,
+    _delta: unknown,
+    source: string,
+    editor: { getText: () => string; getHTML: () => string; getContents: () => unknown }
+  ) => {
+    const quill = quillRef.current?.getEditor() as EditorInstance | undefined;
+    if (!quill) return;
+
+    const count = getWordsCount(editor.getText());
+
+    if (
+      source === "user" &&
+      count > TEXT_LIMIT &&
+      count >= previousCountRef.current
+    ) {
+      if (lastValidDeltaRef.current) {
+        quill.setContents(lastValidDeltaRef.current, "silent");
+      }
+      setWordCount(previousCountRef.current);
+      return;
     }
+
+    previousCountRef.current = count;
+    lastValidDeltaRef.current = editor.getContents();
+    setWordCount(count);
+    onChange(editor.getHTML());
+    hydrateSocialEmbeds(quill.root);
+  };
+
+  const handleImageModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (
+    next
+  ) => {
+    setImageUploadModalOpen((current) => {
+      const open = typeof next === "function" ? next(current) : next;
+      if (!open) resetImageUpload();
+      return open;
+    });
   };
 
   return (
@@ -101,15 +160,12 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
           modules={modules}
           formats={formats}
           className="rich-text-editor"
-          onKeyDown={checkCharacterCount}
           placeholder={"Start writing your content... ✨"}
-          onChange={(_content, _delta, _source, editor) =>
-            onChange(editor.getHTML())
-          }
+          onChange={handleEditorChange}
         />
 
         {limitReached && (
-          <div className="flex items-center gap-2 mt-2 text-red-100 dark:text-red-300 text-sm">
+          <div className="flex items-center gap-2 mt-2 text-red-600 dark:text-red-300 text-sm">
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
               <path
                 fillRule="evenodd"
@@ -125,15 +181,13 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       <div className="bg-white dark:bg-gray-800 px-6 py-3 border-t border-gray-100 dark:border-gray-700">
         <p className="text-gray-600 dark:text-gray-400 text-sm text-right">
           <span
-            ref={countRef}
-            id="counter"
             className={`font-medium ${
               limitReached
-                ? "text-red-100 dark:text-red-300"
+                ? "text-red-600 dark:text-red-300"
                 : "text-gray-900 dark:text-white"
             }`}
           >
-            0
+            {wordCount}
           </span>
           /{TEXT_LIMIT} words
         </p>
@@ -143,7 +197,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         showEmbedMenu={showEmbedMenu}
         setShowEmbedMenu={setShowEmbedMenu}
         setVideoEmbedModalOpen={setVideoEmbedModalOpen}
-        setImageUploadModalOpen={setImageUploadModalOpen}
+        setImageUploadModalOpen={handleImageModalOpen}
         setSocialMediaEmbedModalOpen={setSocialMediaEmbedModalOpen}
       />
 
@@ -162,10 +216,11 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
 
       <ImageUploadModal
         file={imageFile}
+        error={imageError}
         onFileChange={onFileChange}
         handleEmbedImage={handleEmbedImage}
         imageUploadModalOpen={imageUploadModalOpen}
-        setImageUploadModalOpen={setImageUploadModalOpen}
+        setImageUploadModalOpen={handleImageModalOpen}
       />
 
       <SocialMediaEmbedModal

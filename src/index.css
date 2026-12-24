@@ -112,6 +112,10 @@ body {
   @apply w-full h-64 sm:h-96 my-4 rounded-lg;
 }
 
+.prose img {
+  @apply max-w-full h-auto rounded-lg my-4;
+}
+
 .line-clamp-2 {
   line-clamp: 2;
   overflow: hidden;

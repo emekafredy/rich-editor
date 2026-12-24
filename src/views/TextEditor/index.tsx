@@ -56,7 +56,11 @@ export const QuillEditor = () => {
       navigate(`/note/${savedNote.id}`);
     } catch (error) {
       console.error("Error saving note:", error);
-      alert("Failed to save note. Please try again.");
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to save note. Please try again."
+      );
     } finally {
       setLoading(false);
     }

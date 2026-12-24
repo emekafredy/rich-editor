@@ -19,10 +19,8 @@ export const formats = [
   "video",
   "align",
   "color",
-  "clean",
   "header",
   "italic",
-  "bullet",
   "indent",
   "tiktok",
   "strike",
@@ -31,7 +29,6 @@ export const formats = [
   "underline",
   "instagram",
   "code-block",
-  "word-count",
   "background",
   "blockquote",
 ];

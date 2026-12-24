@@ -1,23 +1,12 @@
 import { useState } from "react";
-import { Quill } from "react-quill";
-import FacebookBlot, {
-  embedFacebookLink,
-} from "../components/Editor/Blots/FacebookBlot";
-import TwitterBlot, {
-  embedTwitterLink,
-} from "../components/Editor/Blots/TwitterBlot";
-import InstagramBlot, {
-  embedInstagramLink,
-} from "../components/Editor/Blots/InstagramBlot";
-import TikTokBlot, {
-  embedTikTokLink,
-} from "../components/Editor/Blots/TiktokBlot";
+import { embedFacebookLink } from "../components/Editor/Blots/FacebookBlot";
+import { embedInstagramLink } from "../components/Editor/Blots/InstagramBlot";
+import { embedTikTokLink } from "../components/Editor/Blots/TiktokBlot";
+import { embedTwitterLink } from "../components/Editor/Blots/TwitterBlot";
+import { registerEditorBlots } from "../components/Editor/registerBlots";
 import { validateInputUrl } from "../validations";
 
-Quill.register(FacebookBlot, true);
-Quill.register(TwitterBlot, true);
-Quill.register(InstagramBlot, true);
-Quill.register(TikTokBlot, true);
+registerEditorBlots();
 
 export const usePostEmbed = (quillRef: any) => {
   const [socialMediaProviders] = useState<string[]>([
@@ -63,6 +52,7 @@ export const usePostEmbed = (quillRef: any) => {
         break;
     }
 
+    setPostUrl("");
     setSocialMediaEmbedModalOpen(false);
   };
 

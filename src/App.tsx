@@ -22,25 +22,8 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/editor" element={<QuillEditor />} />
         <Route path="/notes" element={<NotesPage />} />
-        <Route
-          path="/editor/:id"
-          element={
-            <>
-              <Header />
-              <QuillEditor />
-            </>
-          }
-        />
-
-        <Route
-          path="/note/:id"
-          element={
-            <>
-              <Header />
-              <NoteDetailsPage />
-            </>
-          }
-        />
+        <Route path="/editor/:id" element={<QuillEditor />} />
+        <Route path="/note/:id" element={<NoteDetailsPage />} />
       </Routes>
       <Footer />
     </div>

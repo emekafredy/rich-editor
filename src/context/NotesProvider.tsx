@@ -35,7 +35,20 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
   };
 
   const saveNotesToStorage = (updatedNotes: Note[]): void => {
-    localStorage.setItem("rich-text-notes", JSON.stringify(updatedNotes));
+    try {
+      localStorage.setItem("rich-text-notes", JSON.stringify(updatedNotes));
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        (error.name === "QuotaExceededError" ||
+          error.name === "NS_ERROR_DOM_QUOTA_REACHED")
+      ) {
+        throw new Error(
+          "Storage is full. Try a smaller image or delete some notes."
+        );
+      }
+      throw error;
+    }
   };
 
   const generateId = (): string => {
@@ -56,8 +69,8 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
               }
             : note
         );
-        setNotes(updatedNotes);
         saveNotesToStorage(updatedNotes);
+        setNotes(updatedNotes);
 
         const updatedNote = updatedNotes.find(
           (note) => note.id === noteData.id
@@ -74,8 +87,8 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
         };
 
         const updatedNotes = [newNote, ...notes];
-        setNotes(updatedNotes);
         saveNotesToStorage(updatedNotes);
+        setNotes(updatedNotes);
         return newNote;
       }
     } catch (error) {
@@ -87,8 +100,8 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
   const deleteNote = async (id: string): Promise<void> => {
     try {
       const updatedNotes = notes.filter((note) => note.id !== id);
-      setNotes(updatedNotes);
       saveNotesToStorage(updatedNotes);
+      setNotes(updatedNotes);
     } catch (error) {
       console.error("Error deleting note:", error);
       throw error;

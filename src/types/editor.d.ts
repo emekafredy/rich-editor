@@ -22,6 +22,7 @@ export type ImageUploadModalType = {
   file: File | undefined;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleEmbedImage: () => void;
+  error?: string;
 };
 
 export type EmbedOptionsMenuType = {

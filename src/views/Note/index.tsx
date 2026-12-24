@@ -1,9 +1,13 @@
 import { ArrowLeft, Edit3, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
+import { registerEditorBlots } from "../../components/Editor/registerBlots";
 import { useNotes } from "../../context/NotesProvider";
 import { Note } from "../../types/note";
+
+registerEditorBlots();
 
 export const NoteDetailsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -13,10 +17,16 @@ export const NoteDetailsPage: React.FC = () => {
   const [note, setNote] = useState<Note | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [deleteConfirm, setDeleteConfirm] = useState<boolean>(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     loadNote();
   }, [id]);
+
+  useEffect(() => {
+    if (!note || !contentRef.current) return;
+    hydrateSocialEmbeds(contentRef.current);
+  }, [note]);
 
   const loadNote = async (): Promise<void> => {
     try {
@@ -101,6 +111,7 @@ export const NoteDetailsPage: React.FC = () => {
             <span>Updated: {new Date(note.updatedAt).toLocaleString()}</span>
           </div>
           <div
+            ref={contentRef}
             className="prose prose-purple dark:prose-invert max-w-none text-gray-800 dark:text-gray-200"
             dangerouslySetInnerHTML={{ __html: note.content }}
           />
