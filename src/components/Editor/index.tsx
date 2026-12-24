@@ -4,6 +4,12 @@ import ReactQuill, { Quill } from "react-quill";
 import { EditorToolsBar } from "./EditorToolsBar";
 import { EmbedOptionsMenu } from "./EmbedOptionsMenu";
 import { FindReplaceBar } from "./FindReplaceBar";
+import { SlashCommandMenu } from "./SlashCommandMenu";
+import {
+  filterSlashCommands,
+  getSlashMatch,
+  SlashCommand,
+} from "./slashCommands";
 import {
   EMBED_BLOCK_SELECTOR,
   hydrateEmbedRemoveButtons,
@@ -43,22 +49,40 @@ registerEditorBlots();
 const TEXT_LIMIT = 1000;
 
 type EditorInstance = {
-  getText: () => string;
+  getText: (index?: number, length?: number) => string;
   getContents: () => unknown;
   setContents: (delta: unknown, source?: string) => void;
   getSelection: (focus?: boolean) => { index: number; length: number } | null;
   setSelection: (index: number, length: number) => void;
   deleteText: (index: number, length: number, source?: string) => void;
   insertText: (index: number, text: string, source?: string) => void;
+  format: (name: string, value: unknown, source?: string) => void;
+  formatLine: (
+    index: number,
+    length: number,
+    name: string,
+    value: unknown,
+    source?: string
+  ) => void;
   formatText: (
     index: number,
     length: number,
     format: string,
     value: unknown
   ) => void;
+  getFormat: (index?: number, length?: number) => Record<string, unknown>;
+  getBounds: (
+    index: number,
+    length?: number
+  ) => { top: number; bottom: number; left: number; height: number; width: number };
+  getLength: () => number;
+  removeFormat: (index: number, length: number, source?: string) => void;
   history: { undo: () => void; redo: () => void };
   root: HTMLElement;
   getIndex: (blot: unknown) => number;
+  theme?: { tooltip?: { edit: (mode?: string, preview?: string) => void } };
+  on: (event: string, handler: () => void) => void;
+  off: (event: string, handler: () => void) => void;
   selection: {
     update: (source?: string) => void;
   };
@@ -128,6 +152,7 @@ const restoreTableCaret = (root: HTMLElement, caret: TableCaret | null) => {
 
 const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const quillRef = useRef<ReactQuill | null>(null);
+  const editorShellRef = useRef<HTMLDivElement | null>(null);
   const lastValidDeltaRef = useRef<unknown>(null);
   const previousCountRef = useRef(0);
   const selectedImageRef = useRef<HTMLImageElement | null>(null);
@@ -148,6 +173,20 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const tableEditingRef = useRef(false);
   const tableCaretRef = useRef<TableCaret | null>(null);
   const [quillValue, setQuillValue] = useState(value);
+  const [slashOpen, setSlashOpen] = useState(false);
+  const [slashQuery, setSlashQuery] = useState("");
+  const [slashActive, setSlashActive] = useState(0);
+  const [slashPosition, setSlashPosition] = useState({ top: 0, left: 0 });
+  const slashOpenRef = useRef(false);
+  const slashIndexRef = useRef(0);
+  const slashQueryRef = useRef("");
+  const slashActiveRef = useRef(0);
+  const slashCommandsRef = useRef<SlashCommand[]>([]);
+  const applySlashCommandRef = useRef<(command: SlashCommand) => void>(() => {});
+  const slashTimerRef = useRef<number | null>(null);
+  const updateSlashMenuRef = useRef<(editor: EditorInstance) => void>(() => {});
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const {
     errors,
@@ -211,6 +250,221 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const getEditor = () =>
     quillRef.current?.getEditor() as EditorInstance | undefined;
 
+  const closeSlashMenu = () => {
+    slashOpenRef.current = false;
+    setSlashOpen(false);
+    setSlashQuery("");
+    setSlashActive(0);
+  };
+
+  const updateSlashMenu = (editor: EditorInstance) => {
+    if (slashTimerRef.current) {
+      window.clearTimeout(slashTimerRef.current);
+    }
+
+    slashTimerRef.current = window.setTimeout(() => {
+      slashTimerRef.current = null;
+
+      if (tableEditingRef.current) {
+        closeSlashMenu();
+        return;
+      }
+
+      const selection =
+        editor.getSelection() ||
+        (document.activeElement === editor.root ? editor.getSelection(true) : null);
+      if (!selection || selection.length) {
+        closeSlashMenu();
+        return;
+      }
+
+      const textBefore = editor.getText(0, selection.index);
+      const match = getSlashMatch(textBefore);
+      if (!match) {
+        closeSlashMenu();
+        return;
+      }
+
+      const nextIndex = selection.index - match.query.length - 1;
+      const commands = filterSlashCommands(match.query);
+      const bounds = editor.getBounds(nextIndex);
+      const container = editor.root.parentElement;
+      const shell = editorShellRef.current;
+      const containerRect = container?.getBoundingClientRect();
+      const shellRect = shell?.getBoundingClientRect();
+      const queryChanged = slashQueryRef.current !== match.query;
+      const wasOpen = slashOpenRef.current;
+
+      slashOpenRef.current = true;
+      slashIndexRef.current = nextIndex;
+      slashQueryRef.current = match.query;
+      slashCommandsRef.current = commands;
+      if (queryChanged || !wasOpen) {
+        slashActiveRef.current = 0;
+        setSlashActive(0);
+      }
+      setSlashOpen(true);
+      setSlashQuery(match.query);
+      setSlashPosition({
+        top:
+          (containerRect && shellRect
+            ? containerRect.top - shellRect.top
+            : 0) + bounds.bottom + 8,
+        left:
+          (containerRect && shellRect
+            ? containerRect.left - shellRect.left
+            : 0) + bounds.left,
+      });
+    }, 0);
+  };
+
+  updateSlashMenuRef.current = updateSlashMenu;
+
+  const applySlashCommand = (command: SlashCommand) => {
+    const editor = getEditor();
+    if (!editor) return;
+
+    const start = slashIndexRef.current;
+    const length = slashQueryRef.current.length + 1;
+    editor.deleteText(start, length, "user");
+    editor.setSelection(start, 0);
+
+    switch (command.id) {
+      case "paragraph":
+        editor.formatLine(start, 1, "header", false, "user");
+        editor.formatLine(start, 1, "list", false, "user");
+        editor.formatLine(start, 1, "blockquote", false, "user");
+        editor.formatLine(start, 1, "code-block", false, "user");
+        break;
+      case "header-1":
+      case "header-2":
+      case "header-3":
+      case "header-4":
+      case "header-5":
+      case "header-6":
+        editor.formatLine(
+          start,
+          1,
+          "header",
+          Number(command.id.replace("header-", "")),
+          "user"
+        );
+        break;
+      case "font-sans":
+        editor.format("font", false, "user");
+        break;
+      case "font-serif":
+        editor.format("font", "serif", "user");
+        break;
+      case "font-mono":
+        editor.format("font", "monospace", "user");
+        break;
+      case "bold":
+      case "italic":
+      case "underline":
+      case "strike":
+        editor.format(command.id, true, "user");
+        break;
+      case "color-default":
+        editor.format("color", false, "user");
+        break;
+      case "color-purple":
+        editor.format("color", "#9333ea", "user");
+        break;
+      case "color-red":
+        editor.format("color", "#dc2626", "user");
+        break;
+      case "color-blue":
+        editor.format("color", "#2563eb", "user");
+        break;
+      case "background-yellow":
+        editor.format("background", "#fef08a", "user");
+        break;
+      case "background-clear":
+        editor.format("background", false, "user");
+        break;
+      case "align-left":
+        editor.format("align", false, "user");
+        break;
+      case "align-center":
+        editor.format("align", "center", "user");
+        break;
+      case "align-right":
+        editor.format("align", "right", "user");
+        break;
+      case "align-justify":
+        editor.format("align", "justify", "user");
+        break;
+      case "list-bullet":
+        editor.format("list", "bullet", "user");
+        break;
+      case "list-ordered":
+        editor.format("list", "ordered", "user");
+        break;
+      case "list-check":
+        editor.format("list", "unchecked", "user");
+        break;
+      case "indent-decrease":
+      case "indent-increase": {
+        const current = Number(editor.getFormat().indent || 0);
+        const next =
+          command.id === "indent-increase"
+            ? current + 1
+            : Math.max(0, current - 1);
+        editor.format("indent", next || false, "user");
+        break;
+      }
+      case "link":
+        editor.theme?.tooltip?.edit("link");
+        break;
+      case "image":
+        setImageUploadModalOpen(true);
+        break;
+      case "video":
+        setVideoEmbedModalOpen(true);
+        break;
+      case "table":
+        insertTable(quillRef);
+        break;
+      case "social":
+        setSocialMediaEmbedModalOpen(true);
+        break;
+      case "link-preview":
+        setLinkPreviewOpen(true);
+        break;
+      case "blockquote":
+        editor.format("blockquote", true, "user");
+        break;
+      case "code-block":
+        editor.format("code-block", true, "user");
+        break;
+      case "clean":
+        editor.removeFormat(start, 1, "user");
+        editor.formatLine(start, 1, "header", false, "user");
+        editor.formatLine(start, 1, "list", false, "user");
+        editor.formatLine(start, 1, "blockquote", false, "user");
+        editor.formatLine(start, 1, "code-block", false, "user");
+        editor.formatLine(start, 1, "align", false, "user");
+        break;
+      case "find":
+        setFindOpen(true);
+        break;
+      case "undo":
+        editor.history.undo();
+        break;
+      case "redo":
+        editor.history.redo();
+        break;
+      default:
+        break;
+    }
+
+    closeSlashMenu();
+    emitHtml();
+  };
+
+  applySlashCommandRef.current = applySlashCommand;
+
   const syncStats = (editor: EditorInstance) => {
     const text = editor.getText();
     const count = getWordsCount(text);
@@ -230,7 +484,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const syncTableHtml = (editor: EditorInstance) => {
     const html = getEditorHtml(editor);
     setQuillValue(html);
-    onChange(html);
+    onChangeRef.current(html);
     return html;
   };
 
@@ -296,10 +550,18 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         originalUpdate("silent");
       };
 
+      const onSelectionChange = () => {
+        updateSlashMenuRef.current(editor);
+      };
+
       editor.root.addEventListener("table-focus", onTableFocus);
       editor.root.addEventListener("table-change", onTableChange);
       editor.root.addEventListener("table-caret", onTableCaret);
       editor.root.addEventListener("table-blur", onTableBlur);
+      editor.root.addEventListener("keyup", onSelectionChange);
+      editor.root.addEventListener("mouseup", onSelectionChange);
+      editor.on("text-change", onSelectionChange);
+      editor.on("selection-change", onSelectionChange);
 
       detach = () => {
         selection.update = originalUpdate;
@@ -307,6 +569,13 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         editor.root.removeEventListener("table-change", onTableChange);
         editor.root.removeEventListener("table-caret", onTableCaret);
         editor.root.removeEventListener("table-blur", onTableBlur);
+        editor.root.removeEventListener("keyup", onSelectionChange);
+        editor.root.removeEventListener("mouseup", onSelectionChange);
+        editor.off("text-change", onSelectionChange);
+        editor.off("selection-change", onSelectionChange);
+        if (slashTimerRef.current) {
+          window.clearTimeout(slashTimerRef.current);
+        }
       };
     };
 
@@ -315,7 +584,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       cancelled = true;
       detach?.();
     };
-  }, [onChange]);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -327,6 +596,49 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const onSlashKeyDown = (event: KeyboardEvent) => {
+      if (!slashOpenRef.current) return;
+
+      const commands = slashCommandsRef.current;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = commands.length
+          ? (slashActiveRef.current + 1) % commands.length
+          : 0;
+        slashActiveRef.current = next;
+        setSlashActive(next);
+        return;
+      }
+
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = commands.length
+          ? (slashActiveRef.current - 1 + commands.length) % commands.length
+          : 0;
+        slashActiveRef.current = next;
+        setSlashActive(next);
+        return;
+      }
+
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        const command = commands[slashActiveRef.current];
+        if (command) applySlashCommandRef.current(command);
+        else closeSlashMenu();
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSlashMenu();
+      }
+    };
+
+    window.addEventListener("keydown", onSlashKeyDown, true);
+    return () => window.removeEventListener("keydown", onSlashKeyDown, true);
   }, []);
 
   const handleEditorChange = (
@@ -368,6 +680,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     onChange(html);
     hydrateSocialEmbeds(quill.root);
     hydrateEmbedRemoveButtons(quill.root);
+    updateSlashMenuRef.current(quill);
   };
 
   const handleImageModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (
@@ -545,8 +858,12 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     return true;
   };
 
+  const visibleSlashCommands = slashOpen
+    ? filterSlashCommands(slashQuery)
+    : [];
+
   return (
-    <div className="relative">
+    <div className="relative" ref={editorShellRef}>
       <EditorToolsBar
         onUndo={() => getEditor()?.history.undo()}
         onRedo={() => getEditor()?.history.redo()}
@@ -625,6 +942,19 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
           placeholder={"Start writing your content... ✨"}
           onChange={handleEditorChange}
         />
+
+        {slashOpen && (
+          <SlashCommandMenu
+            commands={visibleSlashCommands}
+            activeIndex={slashActive}
+            position={slashPosition}
+            onHover={(index) => {
+              slashActiveRef.current = index;
+              setSlashActive(index);
+            }}
+            onSelect={applySlashCommand}
+          />
+        )}
 
         {limitReached && (
           <div className="flex items-center gap-2 mt-2 text-red-600 dark:text-red-300 text-sm">

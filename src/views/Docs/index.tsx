@@ -42,7 +42,7 @@ export const DocsPage: React.FC = () => {
           <p className="mb-10 max-w-3xl text-lg leading-relaxed text-gray-600 dark:text-gray-300">
             Editor is a local-first notes app. You can write rich notes, embed
             media, and organize everything in this browser. Notes stay on your
-            device unless you export a backup.
+            device unless you export your notes.
           </p>
 
           <section id="getting-started" className="mb-12 scroll-mt-28">
@@ -86,7 +86,12 @@ export const DocsPage: React.FC = () => {
               text in the current note.
             </p>
             <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-              Markdown shortcuts work as you type. Start a line with{" "}
+              Type{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                /
+              </code>{" "}
+              to open a menu of toolbar commands, then keep typing to filter and
+              choose an option. Markdown shortcuts also work as you type. Start a line with{" "}
               <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
                 #
               </code>{" "}
@@ -156,9 +161,10 @@ export const DocsPage: React.FC = () => {
             </p>
             <p className="leading-relaxed text-gray-600 dark:text-gray-300">
               From the editor you can copy or download a note as HTML or
-              Markdown, or print it to PDF. From My Notes, Backup downloads all
-              notes as a JSON file, and Restore imports that file back into this
-              browser.
+              Markdown, or print it to PDF. From My Notes, open Actions to
+              export notes as a JSON file or import notes from a JSON file. The
+              import dialog includes a template, and format errors are shown if
+              a file cannot be imported.
             </p>
           </section>
 
@@ -198,6 +204,12 @@ export const DocsPage: React.FC = () => {
                       Cmd/Ctrl + F
                     </td>
                     <td className="px-4 py-3">Find and replace in the editor</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
+                      /
+                    </td>
+                    <td className="px-4 py-3">Open the toolbar command menu</td>
                   </tr>
                 </tbody>
               </table>

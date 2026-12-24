@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   Copy,
   Download,
   Edit3,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { ImportNotesModal } from "../../components/ImportNotesModal";
 import { useNotes } from "../../context/NotesProvider";
 import { Note, NoteSort } from "../../types/note";
 import {
@@ -60,8 +62,10 @@ export const NotesPage: React.FC = () => {
   const [sort, setSort] = useState<NoteSort>("updated");
   const [view, setView] = useState<"notes" | "trash">("notes");
   const [status, setStatus] = useState("");
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const importRef = useRef<HTMLInputElement | null>(null);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
 
   const allTags = useMemo(() => {
     const tags = new Set<string>();
@@ -101,6 +105,26 @@ export const NotesPage: React.FC = () => {
     return () => window.removeEventListener("focus-notes-search", focusSearch);
   }, [location.state]);
 
+  useEffect(() => {
+    if (!actionsOpen) return;
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) {
+        setActionsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActionsOpen(false);
+    };
+
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [actionsOpen]);
+
   const getPreviewText = (content: string): string => {
     const text = stripHtml(content);
     return text.length > 150 ? text.substring(0, 150) + "..." : text;
@@ -125,26 +149,13 @@ export const NotesPage: React.FC = () => {
       JSON.stringify(payload, null, 2),
       "application/json"
     );
-    setStatus("Backup downloaded");
+    setStatus("Notes exported");
   };
 
-  const handleImportBackup = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const count = await importNotes(parsed);
-      setStatus(`Imported ${count} ${count === 1 ? "note" : "notes"}`);
-    } catch (error) {
-      setStatus(
-        error instanceof Error ? error.message : "Could not import that backup"
-      );
-    }
+  const handleImportNotes = async (incoming: unknown[]) => {
+    const count = await importNotes(incoming);
+    setStatus(`Imported ${count} ${count === 1 ? "note" : "notes"}`);
+    return count;
   };
 
   if (loading) {
@@ -176,35 +187,60 @@ export const NotesPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="relative" ref={actionsRef}>
             <button
-              onClick={handleExportBackup}
-              className="px-4 py-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+              type="button"
+              onClick={() => setActionsOpen((open) => !open)}
+              className="px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
             >
-              <Download size={18} />
-              Backup
+              Actions
+              <ChevronDown size={18} />
             </button>
-            <button
-              onClick={() => importRef.current?.click()}
-              className="px-4 py-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
-            >
-              <Upload size={18} />
-              Restore
-            </button>
-            <input
-              ref={importRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={handleImportBackup}
-            />
-            <button
-              onClick={() => navigate("/editor")}
-              className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
-            >
-              <Plus size={20} />
-              New Note
-            </button>
+            {actionsOpen && (
+              <div
+                className="absolute right-0 z-20 mt-2 w-52 rounded-lg border border-gray-300 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+                role="menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-100 dark:hover:bg-gray-700"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    navigate("/editor");
+                  }}
+                >
+                  <Plus size={16} />
+                  New Note
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-100 dark:hover:bg-gray-700"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    handleExportBackup();
+                  }}
+                >
+                  <Download size={16} />
+                  Export notes
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-100 dark:hover:bg-gray-700"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setImportOpen(true);
+                  }}
+                >
+                  <Upload size={16} />
+                  Import notes
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -471,6 +507,12 @@ export const NotesPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ImportNotesModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={handleImportNotes}
+      />
     </div>
   );
 };

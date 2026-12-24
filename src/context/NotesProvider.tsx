@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ProviderProps } from "../types/context";
+import { validateNotesImport } from "../notes-import";
 import { Note, NotesContextProps } from "../types/note";
 import { normalizeTags } from "../utils";
 
@@ -273,19 +274,13 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
   };
 
   const importNotes = async (incoming: unknown): Promise<number> => {
-    const source = Array.isArray(incoming)
-      ? incoming
-      : incoming &&
-          typeof incoming === "object" &&
-          Array.isArray((incoming as { notes?: unknown }).notes)
-        ? (incoming as { notes: unknown[] }).notes
-        : null;
+    const parsed = validateNotesImport(incoming);
 
-    if (!source) {
-      throw new Error("Backup file must contain a list of notes.");
+    if (!parsed.ok) {
+      throw new Error(parsed.errors[0] || "The notes file format is invalid.");
     }
 
-    const imported = source
+    const imported = parsed.notes
       .map((item) => {
         const normalized = normalizeNote(item);
         if (normalized) return normalized;
@@ -300,7 +295,7 @@ export const NotesProvider: React.FC<ProviderProps> = ({ children }) => {
       .filter((note): note is Note => Boolean(note));
 
     if (!imported.length) {
-      throw new Error("No valid notes were found in that backup.");
+      throw new Error("No valid notes were found in that file.");
     }
 
     const currentNotes = allNotes.length ? allNotes : readStoredNotes();
