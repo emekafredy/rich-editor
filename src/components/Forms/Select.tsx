@@ -16,34 +16,33 @@ export const Select: FC<FormSelectType> = ({
   };
 
   return (
-    <div className="w-full mt-8 mb-4">
+    <div className="mb-4 mt-8 w-full">
       <label
-        className="block text-gray-200 text-xs mb-2 font-medium uppercase"
+        className="mb-2 block text-xs font-medium uppercase text-gray-600 dark:text-gray-400"
         htmlFor={formLabel}
       >
         {formLabel}
       </label>
       <div
         onClick={() => setOpen((prev) => !prev)}
-        className="p-2 flex items-center text-black-100 justify-between
-          rounded cursor-pointer bg-white-200 border border-white-300"
+        className="flex cursor-pointer items-center justify-between rounded border border-gray-300 bg-white p-2 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
       >
         {selected || "Select a provider"}
         {open ? <ChevronUp /> : <ChevronDown />}
       </div>
       <ul
-        className={`bg-white dark:bg-black-300 mt-2 rounded overflow-y-auto transition-all duration-500 shadow-md ${
-          open ? "max-h-28 z-[50]" : "max-h-0"
+        className={`mt-2 overflow-y-auto rounded bg-white shadow-md transition-all duration-500 dark:bg-gray-900 ${
+          open ? "z-[50] max-h-40" : "max-h-0"
         } `}
       >
         {optionsData?.map((data, i) => {
           return (
             <li
               key={i}
-              className={`p-2 text-m cursor-pointer text-black-100 ${
+              className={`cursor-pointer p-2 text-gray-900 dark:text-gray-100 ${
                 selected === data
-                  ? "bg-green-100 hover:bg-green-100"
-                  : "hover:bg-white-200"
+                  ? "bg-purple-50 dark:bg-gray-700"
+                  : "hover:bg-gray-50 dark:hover:bg-gray-800"
               }`}
               onClick={() => handleSelectChange(data)}
             >

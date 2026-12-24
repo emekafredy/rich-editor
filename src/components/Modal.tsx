@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { FC } from "react";
 import { ModalType } from "../types/modal";
 import { Button } from "./Forms";
@@ -8,11 +9,11 @@ export const Modal: FC<ModalType> = ({
   disabled,
   handleEmbed,
 }) => {
-  const onModalClick = (e: any) => {
+  const onModalClick = (e: React.MouseEvent) => {
     e.stopPropagation();
   };
 
-  const onOverlayClick = (e: any) => {
+  const onOverlayClick = (e: React.MouseEvent) => {
     setShowModal(false);
     e.stopPropagation();
   };
@@ -32,9 +33,17 @@ export const Modal: FC<ModalType> = ({
             role="button"
             tabIndex={-2}
           >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setShowModal(false)}
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
             {children}
 
-            <div>
+            <div className="mt-2">
               <Button
                 content="Embed"
                 size="small"

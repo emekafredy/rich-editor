@@ -9,10 +9,10 @@ export type InputType = {
   formLabel?: string;
   inputType?: string;
   value?: string | number;
-  setValue: React.Dispatch<React.SetStateAction<string>>;
+  setValue: (value: string) => void;
   formTitle: string;
   errors: any;
-  setErrors: React.Dispatch<React.SetStateAction<any>>;
+  setErrors: (errors: any) => void;
 };
 
 export type ButtonType = {

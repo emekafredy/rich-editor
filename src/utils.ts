@@ -65,3 +65,134 @@ export const readFileAsDataUrl = (file: File): Promise<string> =>
     reader.onerror = () => reject(reader.error ?? new Error("Failed to read file"));
     reader.readAsDataURL(file);
   });
+
+export const getCharactersCount = (text: string): number =>
+  text.replace(/\n$/, "").length;
+
+export const getReadingTimeMinutes = (wordCount: number): number =>
+  Math.max(1, Math.ceil(wordCount / 200));
+
+export const isSupportedImageFile = (file: File): boolean =>
+  /^image\/(png|jpeg)$/.test(file.type);
+
+export const isValidImageUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+export const downloadFile = (
+  filename: string,
+  content: string,
+  type: string
+): void => {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+const nodeToMarkdown = (node: Node): string => {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent || "";
+  }
+
+  if (!(node instanceof HTMLElement)) {
+    return "";
+  }
+
+  const children = Array.from(node.childNodes).map(nodeToMarkdown).join("");
+  const tag = node.tagName.toLowerCase();
+
+  if (tag === "h1") return `# ${children.trim()}\n\n`;
+  if (tag === "h2") return `## ${children.trim()}\n\n`;
+  if (tag === "h3") return `### ${children.trim()}\n\n`;
+  if (tag === "h4") return `#### ${children.trim()}\n\n`;
+  if (tag === "h5") return `##### ${children.trim()}\n\n`;
+  if (tag === "h6") return `###### ${children.trim()}\n\n`;
+  if (tag === "p") return `${children.trim()}\n\n`;
+  if (tag === "br") return "\n";
+  if (tag === "strong" || tag === "b") return `**${children}**`;
+  if (tag === "em" || tag === "i") return `*${children}*`;
+  if (tag === "u") return children;
+  if (tag === "s" || tag === "strike") return `~~${children}~~`;
+  if (tag === "blockquote") return `> ${children.trim()}\n\n`;
+  if (tag === "pre" || tag === "code") return `\`${children}\``;
+  if (tag === "a") {
+    const href = node.getAttribute("href") || "";
+    return `[${children || href}](${href})`;
+  }
+  if (tag === "img") {
+    const src = node.getAttribute("src") || "";
+    const alt = node.getAttribute("alt") || "image";
+    return `![${alt}](${src})\n\n`;
+  }
+  if (tag === "li") {
+    const checked = node.parentElement?.getAttribute("data-checked");
+    if (checked === "true") return `- [x] ${children.trim()}\n`;
+    if (checked === "false") return `- [ ] ${children.trim()}\n`;
+    const ordered = node.parentElement?.tagName.toLowerCase() === "ol";
+    return `${ordered ? "1." : "-"} ${children.trim()}\n`;
+  }
+  if (tag === "ul" || tag === "ol") return `${children}\n`;
+  if (tag === "table") {
+    const rows = Array.from(node.querySelectorAll("tr")).map((row) =>
+      Array.from(row.querySelectorAll("th,td")).map(
+        (cell) => cell.textContent?.trim() || ""
+      )
+    );
+    if (!rows.length) return "";
+    const [header, ...body] = rows;
+    const divider = header.map(() => "---");
+    return [header, divider, ...body]
+      .map((cols) => `| ${cols.join(" | ")} |`)
+      .join("\n")
+      .concat("\n\n");
+  }
+
+  return children;
+};
+
+export const htmlToMarkdown = (html: string): string => {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return `${nodeToMarkdown(doc.body).replace(/\n{3,}/g, "\n\n").trim()}\n`;
+};
+
+export type NoteDraft = {
+  title: string;
+  content: string;
+  updatedAt: string;
+};
+
+export const getDraftKey = (noteId?: string): string =>
+  noteId ? `rich-text-draft-${noteId}` : "rich-text-draft-new";
+
+export const loadDraft = (noteId?: string): NoteDraft | null => {
+  try {
+    const raw = localStorage.getItem(getDraftKey(noteId));
+    return raw ? (JSON.parse(raw) as NoteDraft) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const saveDraft = (
+  draft: Omit<NoteDraft, "updatedAt">,
+  noteId?: string
+): void => {
+  const payload: NoteDraft = {
+    ...draft,
+    updatedAt: new Date().toISOString(),
+  };
+  localStorage.setItem(getDraftKey(noteId), JSON.stringify(payload));
+};
+
+export const clearDraft = (noteId?: string): void => {
+  localStorage.removeItem(getDraftKey(noteId));
+};

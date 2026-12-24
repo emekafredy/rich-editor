@@ -10,34 +10,32 @@ export const Input: FC<InputType> = ({
   errors,
   setErrors,
 }) => {
-  const handleChange = (e: any) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrors({});
     setValue(e.target.value);
   };
   return (
     <div className="mb-4">
       <label
-        className="block text-gray-200 text-xs font-medium mb-2"
+        className="mb-2 block text-xs font-medium uppercase text-gray-600 dark:text-gray-400"
         htmlFor={formTitle}
       >
         {formLabel}
       </label>
 
       <input
-        className="appearance-none bg-white-200 border border-white-300 rounded w-full placeholder-gray-100 py-2 px-3 text-gray-200 leading-tight"
+        className="w-full appearance-none rounded border border-gray-300 bg-white px-3 py-2 leading-tight text-gray-900 placeholder-gray-400 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder-gray-500"
         id={formTitle}
         type={inputType}
         placeholder=""
         value={value ?? ""}
-        onChange={(e: any) => handleChange(e)}
-        required
+        onChange={handleChange}
       />
       {errors[formTitle] && (
         <label
-          className="block font-medium text-red-100 text-xs leading-16 mb-2"
+          className="mb-2 block text-xs font-medium leading-4 text-red-600 dark:text-red-400"
           htmlFor={formTitle}
         >
-          {formLabel}
           {errors[formTitle]}
         </label>
       )}

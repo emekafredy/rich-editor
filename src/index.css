@@ -25,7 +25,7 @@ body {
 }
 
 .btn-secondary {
-  @apply bg-white-100 text-black-100;
+  @apply bg-white-100 text-black-100 dark:bg-gray-700 dark:text-white;
 }
 
 .btn-purple {
@@ -41,7 +41,7 @@ body {
 }
 
 .btn-border {
-  @apply border border-gray-300;
+  @apply border border-gray-300 dark:border-gray-600;
 }
 
 .btn-disabled {
@@ -58,16 +58,43 @@ body {
 }
 
 .modal-content {
-  @apply bg-white-100 my-2 mr-4 rounded py-4 px-4 sm:px-8 w-[300px] xs:w-[400px] sm:w-[600px] md:w-[700px] m-auto;
+  @apply relative bg-white text-gray-900 dark:bg-gray-800 dark:text-white my-2 mr-4 rounded-lg py-4 px-4 sm:px-8 w-[300px] xs:w-[400px] sm:w-[600px] md:w-[700px] m-auto shadow-xl;
+}
+
+.modal-close {
+  @apply absolute right-3 top-3 rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white;
 }
 
 .modal-overlay {
-  @apply opacity-30 fixed inset-0 z-[1000] bg-black-100;
+  @apply opacity-40 dark:opacity-60 fixed inset-0 z-[1000] bg-black;
 }
 
 /* Add to your existing CSS */
 .prose {
   max-width: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.prose p,
+.prose li,
+.prose a,
+.prose h1,
+.prose h2,
+.prose h3,
+.prose blockquote,
+.prose td,
+.prose th,
+.prose .ql-link-preview-body,
+.prose .ql-link-preview-body * {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.prose .ql-table-embed,
+.prose table {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .prose h1 {
@@ -114,6 +141,60 @@ body {
 
 .prose img {
   @apply max-w-full h-auto rounded-lg my-4;
+}
+
+.prose ul[data-checked="true"],
+.prose ul[data-checked="false"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.prose ul[data-checked="true"] > li::before,
+.prose ul[data-checked="false"] > li::before {
+  margin-right: 0.5rem;
+}
+
+.prose ul[data-checked="true"] > li::before {
+  content: "☑ ";
+}
+
+.prose ul[data-checked="false"] > li::before {
+  content: "☐ ";
+}
+
+.prose table,
+.prose .ql-table-embed table {
+  @apply w-full border-collapse my-4;
+}
+
+.prose th,
+.prose td,
+.prose .ql-table-embed th,
+.prose .ql-table-embed td {
+  @apply border border-gray-300 dark:border-gray-600 px-3 py-2 align-top min-w-[6rem];
+}
+
+.prose th,
+.prose .ql-table-embed th {
+  @apply bg-gray-100 dark:bg-gray-700 font-semibold text-gray-900 dark:text-white text-left;
+}
+
+.prose .ql-link-preview-card {
+  @apply flex gap-3 no-underline border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden my-4;
+}
+
+.prose .ql-embed-remove {
+  display: none !important;
+}
+
+@media print {
+  header,
+  footer,
+  .editor-page button,
+  .editor-tool-btn,
+  .ql-toolbar {
+    display: none !important;
+  }
 }
 
 .line-clamp-2 {

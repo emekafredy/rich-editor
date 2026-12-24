@@ -1,5 +1,6 @@
 import { Quill } from "react-quill";
 import { escapeHtml } from "../../../utils";
+import { ensureEmbedRemoveButton } from "../embedRemove";
 
 class TikTokBlot extends Quill.import("blots/embed") {
   static blotName = "tiktok";
@@ -13,6 +14,7 @@ class TikTokBlot extends Quill.import("blots/embed") {
     node.setAttribute("data-url", url);
     node.setAttribute("contenteditable", "false");
     node.innerHTML = this.getTikTokEmbed(url);
+    ensureEmbedRemoveButton(node);
     return node;
   }
 

@@ -1,5 +1,6 @@
 import { Quill } from "react-quill";
 import { escapeHtml } from "../../../utils";
+import { ensureEmbedRemoveButton } from "../embedRemove";
 
 const BaseBlock = Quill.import("blots/block/embed");
 
@@ -19,6 +20,7 @@ class TwitterBlot extends BaseBlock {
           url
         )}">${escapeHtml(url)}</a></blockquote>`
       : "";
+    ensureEmbedRemoveButton(node);
     return node;
   }
 

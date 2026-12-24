@@ -1,5 +1,6 @@
 import { Quill } from "react-quill";
 import { escapeHtml } from "../../../utils";
+import { ensureEmbedRemoveButton } from "../embedRemove";
 
 class FacebookBlot extends Quill.import("blots/embed") {
   static blotName = "facebook";
@@ -13,6 +14,7 @@ class FacebookBlot extends Quill.import("blots/embed") {
     node.setAttribute("data-url", url);
     node.setAttribute("contenteditable", "false");
     node.innerHTML = this.getFacebookEmbed(url);
+    ensureEmbedRemoveButton(node);
     return node;
   }
 

@@ -25,7 +25,7 @@ export const SocialMediaEmbedModal: FC<SocialMediaEmbedModalType> = ({
           disabled={postUrl.trim() === ""}
           handleEmbed={handleEmbedPost}
         >
-          <p className="font-bold text-md"> Embed </p>
+          <p className="font-bold text-md text-gray-900 dark:text-white"> Embed </p>
 
           <Select
             formLabel="Social Media Platform"

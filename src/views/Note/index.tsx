@@ -102,8 +102,8 @@ export const NoteDetailsPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 transition-colors duration-300">
-          <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-400 mb-4">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 overflow-hidden transition-colors duration-300">
+          <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-400 mb-4 break-words">
             {note.title || "Untitled"}
           </h1>
           <div className="text-sm text-gray-500 dark:text-gray-400 mb-8 flex gap-4">
@@ -112,7 +112,7 @@ export const NoteDetailsPage: React.FC = () => {
           </div>
           <div
             ref={contentRef}
-            className="prose prose-purple dark:prose-invert max-w-none text-gray-800 dark:text-gray-200"
+            className="prose prose-purple dark:prose-invert max-w-none overflow-hidden break-words text-gray-800 dark:text-gray-200"
             dangerouslySetInnerHTML={{ __html: note.content }}
           />
         </div>

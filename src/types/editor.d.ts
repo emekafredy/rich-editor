@@ -20,7 +20,11 @@ export type ImageUploadModalType = {
   imageUploadModalOpen: boolean;
   setImageUploadModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   file: File | undefined;
+  imageUrl?: string;
+  imageCaption?: string;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onImageUrlChange?: (value: string) => void;
+  onImageCaptionChange?: (value: string) => void;
   handleEmbedImage: () => void;
   error?: string;
 };

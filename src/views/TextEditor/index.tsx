@@ -1,10 +1,17 @@
 import { Plus, Save } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import RichTextEditor from "../../components/Editor";
 import { Button } from "../../components/Forms";
 import { useNotes } from "../../context/NotesProvider";
+import {
+  clearDraft,
+  downloadFile,
+  htmlToMarkdown,
+  loadDraft,
+  saveDraft,
+} from "../../utils";
 
 import "./TextEditor.css";
 
@@ -17,21 +24,118 @@ export const QuillEditor = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [richTextValue, setRichTextValue] = useState<string>("");
+  const [draftStatus, setDraftStatus] = useState<string>("");
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const savedSnapshotRef = useRef({ title: "", content: "" });
+  const autosaveTimerRef = useRef<number | null>(null);
+
+  const isDirty =
+    title !== savedSnapshotRef.current.title ||
+    richTextValue !== savedSnapshotRef.current.content;
+  const saveNoteRef = useRef(saveNote);
+  saveNoteRef.current = saveNote;
 
   useEffect(() => {
     if (id) {
       loadNoteForEditing();
+      return;
+    }
+
+    const draft = loadDraft();
+    if (draft && (draft.title || draft.content)) {
+      setTitle(draft.title);
+      setRichTextValue(draft.content);
+      setDraftRestored(true);
+      setDraftStatus("Draft restored");
     }
   }, [id]);
+
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!isDirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        handleSaveNote();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  useEffect(() => {
+    if (!isDirty) return;
+
+    if (autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current);
+    }
+
+    setDraftStatus("Saving draft...");
+    autosaveTimerRef.current = window.setTimeout(async () => {
+      try {
+        saveDraft({ title, content: richTextValue }, id);
+
+        if (id && isEditing && richTextValue.trim() !== "") {
+          await saveNoteRef.current({
+            id,
+            title: title.trim() || "Untitled",
+            content: richTextValue,
+          });
+          savedSnapshotRef.current = {
+            title: title.trim() || "Untitled",
+            content: richTextValue,
+          };
+          setDraftStatus("Autosaved");
+          return;
+        }
+
+        setDraftStatus("Draft saved");
+      } catch (error) {
+        console.error("Error autosaving note:", error);
+        setDraftStatus("Could not autosave");
+      }
+    }, 1000);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        window.clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [title, richTextValue, id, isEditing, isDirty]);
 
   const loadNoteForEditing = async (): Promise<void> => {
     try {
       setLoading(true);
       const note = await getNote(id!);
       if (note) {
-        setTitle(note.title);
-        setRichTextValue(note.content);
+        const draft = loadDraft(id);
+        const useDraft =
+          draft &&
+          new Date(draft.updatedAt).getTime() > new Date(note.updatedAt).getTime();
+
+        const nextTitle = useDraft ? draft.title : note.title;
+        const nextContent = useDraft ? draft.content : note.content;
+
+        setTitle(nextTitle);
+        setRichTextValue(nextContent);
+        savedSnapshotRef.current = {
+          title: note.title,
+          content: note.content,
+        };
         setIsEditing(true);
+        setDraftRestored(Boolean(useDraft));
+        if (useDraft) setDraftStatus("Draft restored");
       }
     } catch (error) {
       console.error("Error loading note for editing:", error);
@@ -52,7 +156,12 @@ export const QuillEditor = () => {
       };
 
       const savedNote = await saveNote(noteData);
-
+      clearDraft(id);
+      if (!id) clearDraft();
+      savedSnapshotRef.current = {
+        title: savedNote.title,
+        content: savedNote.content,
+      };
       navigate(`/note/${savedNote.id}`);
     } catch (error) {
       console.error("Error saving note:", error);
@@ -66,11 +175,63 @@ export const QuillEditor = () => {
     }
   };
 
+  const handleCancel = () => {
+    if (isDirty && !window.confirm("You have unsaved changes. Leave anyway?")) {
+      return;
+    }
+    navigate(-1);
+  };
+
+  const discardDraft = () => {
+    clearDraft(id);
+    if (!id) {
+      setTitle("");
+      setRichTextValue("");
+    } else {
+      setTitle(savedSnapshotRef.current.title);
+      setRichTextValue(savedSnapshotRef.current.content);
+    }
+    setDraftRestored(false);
+    setDraftStatus("");
+  };
+
+  const exportHtml = () => {
+    const safeTitle = title.trim() || "Untitled";
+    downloadFile(
+      `${safeTitle}.html`,
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title></head><body><h1>${safeTitle}</h1>${richTextValue}</body></html>`,
+      "text/html"
+    );
+  };
+
+  const exportMarkdown = () => {
+    const safeTitle = title.trim() || "Untitled";
+    downloadFile(
+      `${safeTitle}.md`,
+      `# ${safeTitle}\n\n${htmlToMarkdown(richTextValue)}`,
+      "text/markdown"
+    );
+  };
+
+  const copyHtml = async () => {
+    await navigator.clipboard.writeText(richTextValue);
+    setDraftStatus("HTML copied");
+  };
+
+  const copyMarkdown = async () => {
+    await navigator.clipboard.writeText(htmlToMarkdown(richTextValue));
+    setDraftStatus("Markdown copied");
+  };
+
+  const printNote = () => {
+    window.print();
+  };
+
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     setTitle(e.target.value);
   };
 
-  if (loading && isEditing) {
+  if (loading && isEditing && !richTextValue) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-24 px-6 mt-8 mb-20">
         <div className="max-w-6xl mx-auto text-center">
@@ -83,18 +244,32 @@ export const QuillEditor = () => {
   }
 
   return (
-    <div className="bg-gray-50 dark:bg-gray-900 pt-24 px-6 transition-colors duration-300 mt-8 mb-20">
+    <div className="bg-gray-50 dark:bg-gray-900 pt-24 px-6 transition-colors duration-300 mt-8 mb-20 editor-page">
       <div className="max-w-6xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-purple-600 to-blue-500 bg-clip-text text-transparent dark:from-purple-400 dark:to-blue-300">
-            {isEditing ? "Edit Note" : "New Note"}
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
-            {isEditing
-              ? "Update your note content"
-              : "Write your thoughts and embed rich content"}
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-purple-600 to-blue-500 bg-clip-text text-transparent dark:from-purple-400 dark:to-blue-300">
+              {isEditing ? "Edit Note" : "New Note"}
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-2">
+              {isEditing
+                ? "Update your note content"
+                : "Write your thoughts and embed rich content"}
+            </p>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {draftStatus || (isDirty ? "Unsaved changes" : "All changes saved")}
           </p>
         </div>
+
+        {draftRestored && (
+          <div className="mb-4 flex items-center justify-between rounded-lg border border-purple-200 bg-purple-50 px-4 py-3 text-sm text-purple-800 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-200">
+            <span>Restored an unsaved draft.</span>
+            <button type="button" onClick={discardDraft} className="font-semibold">
+              Discard draft
+            </button>
+          </div>
+        )}
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 hover:shadow-xl">
           <div className="px-6 pt-6 pb-4">
@@ -113,30 +288,61 @@ export const QuillEditor = () => {
           </div>
         </div>
 
-        <div className="mt-8 flex justify-end gap-4">
-          <Button
-            size="medium"
-            content="Cancel"
-            btnClass="transparent"
-            handleClick={() => navigate(-1)}
-          />
-
-          <Button
-            size="medium"
-            btnClass="purple"
-            content={
-              <div className="flex items-center gap-2">
-                {isEditing ? (
-                  <Save className="w-4 h-4" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-                {isEditing ? "Update Note" : "Save Note"}
+        <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative">
+            <button
+              type="button"
+              className="editor-tool-btn"
+              onClick={() => setExportOpen((open) => !open)}
+            >
+              Export
+            </button>
+            {exportOpen && (
+              <div className="absolute left-0 z-20 mt-2 w-48 rounded-lg border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                <button type="button" className="export-item" onClick={copyHtml}>
+                  Copy HTML
+                </button>
+                <button type="button" className="export-item" onClick={copyMarkdown}>
+                  Copy Markdown
+                </button>
+                <button type="button" className="export-item" onClick={exportHtml}>
+                  Download HTML
+                </button>
+                <button type="button" className="export-item" onClick={exportMarkdown}>
+                  Download Markdown
+                </button>
+                <button type="button" className="export-item" onClick={printNote}>
+                  Print / PDF
+                </button>
               </div>
-            }
-            handleClick={handleSaveNote}
-            disabled={richTextValue.trim() === "" || loading}
-          />
+            )}
+          </div>
+
+          <div className="flex justify-end gap-4">
+            <Button
+              size="medium"
+              content="Cancel"
+              btnClass="transparent"
+              handleClick={handleCancel}
+            />
+
+            <Button
+              size="medium"
+              btnClass="purple"
+              content={
+                <div className="flex items-center gap-2">
+                  {isEditing ? (
+                    <Save className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  {isEditing ? "Update Note" : "Save Note"}
+                </div>
+              }
+              handleClick={handleSaveNote}
+              disabled={richTextValue.trim() === "" || loading}
+            />
+          </div>
         </div>
       </div>
     </div>

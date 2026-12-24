@@ -25,7 +25,7 @@ export const VideoEmbedModal: FC<VideoEmbedModalType> = ({
           disabled={videoUrl.trim() === ""}
           handleEmbed={handleEmbedVideo}
         >
-          <p className="font-bold text-md"> Embed </p>
+          <p className="font-bold text-md text-gray-900 dark:text-white"> Embed </p>
 
           <Select
             formLabel="Video Provider"

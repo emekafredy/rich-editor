@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { FC } from "react";
 import "react-quill/dist/quill.snow.css";
 import { ImageUploadModalType } from "../../types/editor";
@@ -8,7 +7,11 @@ export const ImageUploadModal: FC<ImageUploadModalType> = ({
   imageUploadModalOpen,
   setImageUploadModalOpen,
   file,
+  imageUrl,
+  imageCaption,
   onFileChange,
+  onImageUrlChange,
+  onImageCaptionChange,
   handleEmbedImage,
   error,
 }) => {
@@ -18,22 +21,21 @@ export const ImageUploadModal: FC<ImageUploadModalType> = ({
         <Modal
           showModal={imageUploadModalOpen}
           setShowModal={setImageUploadModalOpen}
-          disabled={!file}
+          disabled={!file && !imageUrl?.trim()}
           handleEmbed={handleEmbedImage}
         >
-          <div className="flex items-center justify-between mt-2 mb-3">
-            <p className="font-bold text-md"> Embed </p>
-            <X onClick={() => setImageUploadModalOpen(false)} />
+          <div className="mt-2 mb-3">
+            <p className="font-bold text-md text-gray-900 dark:text-white"> Embed </p>
           </div>
 
-          <p className="font-light text-sm mb-6"> Upload Image </p>
+          <p className="mb-6 text-sm font-light text-gray-600 dark:text-gray-400"> Upload Image </p>
 
-          <label className="block text-gray-200 text-xs font-light uppercase mb-2">
+          <label className="mb-2 block text-xs font-medium uppercase text-gray-600 dark:text-gray-400">
             file upload
           </label>
-          <label className="mb-4 flex flex-col items-center justify-center py-12 border border-dashed border-primary rounded bg-white-200">
+          <label className="mb-4 flex flex-col items-center justify-center rounded border border-dashed border-primary bg-gray-50 py-12 dark:bg-gray-900">
             <div className="flex flex-col items-center justify-center pt-7">
-              <span className="bg-white-100 px-6 py-3 border border-primary rounded m-auto text-xs text-black-100 cursor-pointer hover:bg-green-100">
+              <span className="m-auto cursor-pointer rounded border border-primary bg-white px-6 py-3 text-xs text-gray-900 hover:bg-green-100 dark:bg-gray-800 dark:text-white">
                 {" "}
                 Import image from Device{" "}
               </span>
@@ -46,15 +48,38 @@ export const ImageUploadModal: FC<ImageUploadModalType> = ({
             </div>
             {file && (
               <div className="flex flex-wrap items-center justify-center gap-2 px-2">
-                <span className="font-bold text-xs text-black-100">
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
                   Image Selected:
                 </span>
-                <span className="text-xs font-light text-black-100 opacity-90">
+                <span className="text-xs font-light text-gray-700 dark:text-gray-300">
                   {file.name}
                 </span>
               </div>
             )}
           </label>
+
+          <label className="mb-2 block text-xs font-medium uppercase text-gray-600 dark:text-gray-400">
+            or image URL
+          </label>
+          <input
+            type="url"
+            value={imageUrl || ""}
+            onChange={(e) => onImageUrlChange?.(e.target.value)}
+            placeholder="https://example.com/image.png"
+            className="mb-4 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+          />
+
+          <label className="mb-2 block text-xs font-medium uppercase text-gray-600 dark:text-gray-400">
+            caption
+          </label>
+          <input
+            type="text"
+            value={imageCaption || ""}
+            onChange={(e) => onImageCaptionChange?.(e.target.value)}
+            placeholder="Optional caption"
+            className="mb-4 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+          />
+
           {error && (
             <p className="text-red-500 text-xs font-medium mb-2">{error}</p>
           )}
