@@ -13,7 +13,7 @@ export const LandingPage: React.FC = () => {
               className="text-2xl md:text-5xl font-bold mb-6 bg-gradient-to-r from-purple-600 to-purple-800 dark:from-purple-400 dark:to-purple-600 bg-clip-text text-transparent"
               style={{ fontFamily: "'Playfair Display', serif" }}
             >
-              Write. Create. Assist with AI.
+              Write & Share, Assisted with AI.
             </h1>
             <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-300 mb-12 leading-relaxed">
               A notes app with AI built in. Write and format your notes, then

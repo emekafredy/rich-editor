@@ -267,6 +267,17 @@ export const DocsPage: React.FC = () => {
               </li>
             </ol>
 
+            <h3 className={subheadingClass}>Share a note</h3>
+            <ol className={listClass}>
+              <li>Open a saved note and click Share.</li>
+              <li>Add one or more email addresses.</li>
+              <li>Edit the message if you want, then click Share.</li>
+              <li>
+                The PDF downloads and your email app opens with the recipients
+                and message. Attach the downloaded PDF to the email, then send
+              </li>
+            </ol>
+
             <h3 className={subheadingClass}>Export or import all notes</h3>
             <ol className={listClass}>
               <li>Open My Notes and click Actions.</li>

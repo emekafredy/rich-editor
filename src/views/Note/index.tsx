@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, Edit3, Pin, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Edit3, Pin, RotateCcw, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -12,6 +12,7 @@ import {
 } from "../../ai/note-assist";
 import { AppDialog } from "../../components/AppDialog";
 import { DownloadNoteMenu } from "../../components/DownloadNoteMenu";
+import { ShareNoteModal } from "../../components/ShareNoteModal";
 import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
 import { registerEditorBlots } from "../../components/Editor/registerBlots";
 import { NoteAiPanel } from "../../components/Note/NoteAiPanel";
@@ -48,6 +49,7 @@ export const NoteDetailsPage: React.FC = () => {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
 
@@ -310,6 +312,16 @@ export const NoteDetailsPage: React.FC = () => {
         </div>
 
         <div className="flex gap-2 float-right mt-4 items-center">
+          {!note.deletedAt && (
+            <button
+              onClick={() => setShareOpen(true)}
+              className="px-4 py-2 bg-transparent rounded-lg font-semibold transition-all duration-300 flex items-center gap-2"
+              aria-label="Share note"
+            >
+              <Share2 size={16} className="text-purple-600" />
+              <span className="text-sm text-gray-700 dark:text-gray-100">Share</span>
+            </button>
+          )}
           <DownloadNoteMenu
             title={note.title}
             content={note.content}
@@ -363,6 +375,12 @@ export const NoteDetailsPage: React.FC = () => {
         </div>
       </div>
 
+      <ShareNoteModal
+        open={shareOpen}
+        title={note.title}
+        content={note.content}
+        onClose={() => setShareOpen(false)}
+      />
       <AppDialog
         open={Boolean(notice)}
         title="Could not delete note"

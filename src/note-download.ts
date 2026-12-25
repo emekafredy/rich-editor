@@ -396,10 +396,10 @@ const convertTable = async (table: HTMLElement) => {
   });
 };
 
-export const downloadNotePdf = async ({
+export const createNotePdfBlob = async ({
   title,
   content,
-}: NoteDownloadInput): Promise<void> => {
+}: NoteDownloadInput): Promise<Blob> => {
   const root = createExportRoot(title, content);
 
   try {
@@ -432,10 +432,18 @@ export const downloadNotePdf = async ({
       heightLeft -= pageHeight - margin * 2;
     }
 
-    pdf.save(`${safeNoteFilename(title)}.pdf`);
+    return pdf.output("blob");
   } finally {
     root.remove();
   }
+};
+
+export const downloadNotePdf = async ({
+  title,
+  content,
+}: NoteDownloadInput): Promise<void> => {
+  const blob = await createNotePdfBlob({ title, content });
+  downloadBlob(`${safeNoteFilename(title)}.pdf`, blob);
 };
 
 export const downloadNoteDocx = async ({
