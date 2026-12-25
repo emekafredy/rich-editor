@@ -2,7 +2,9 @@ import { Plus, Save } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { suggestNoteMeta, NoteMetaSuggestion } from "../../ai/note-assist";
 import RichTextEditor from "../../components/Editor";
+import { TitleTagSuggest } from "../../components/Editor/TitleTagSuggest";
 import { Button } from "../../components/Forms";
 import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
@@ -14,6 +16,7 @@ import {
   loadDraft,
   normalizeTags,
   saveDraft,
+  stripHtml,
 } from "../../utils";
 
 import "./TextEditor.css";
@@ -31,8 +34,13 @@ export const QuillEditor = () => {
   const [draftStatus, setDraftStatus] = useState<string>("");
   const [draftRestored, setDraftRestored] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [suggestingMeta, setSuggestingMeta] = useState(false);
+  const [metaError, setMetaError] = useState("");
+  const [metaSuggestion, setMetaSuggestion] =
+    useState<NoteMetaSuggestion | null>(null);
   const savedSnapshotRef = useRef({ title: "", content: "", tags: [] as string[] });
   const autosaveTimerRef = useRef<number | null>(null);
+  const metaAbortRef = useRef<AbortController | null>(null);
 
   const isDirty =
     title !== savedSnapshotRef.current.title ||
@@ -285,6 +293,50 @@ export const QuillEditor = () => {
     setTitle(e.target.value);
   };
 
+  const untitled = !title.trim() || title.trim().toLowerCase() === "untitled";
+
+  const handleSuggestMeta = async () => {
+    const text = [title.trim(), stripHtml(richTextValue)]
+      .filter(Boolean)
+      .join("\n\n");
+    if (!stripHtml(richTextValue)) {
+      setMetaError("Write some note text before asking for a title and tags.");
+      return;
+    }
+
+    metaAbortRef.current?.abort();
+    const controller = new AbortController();
+    metaAbortRef.current = controller;
+    setSuggestingMeta(true);
+    setMetaError("");
+    setMetaSuggestion(null);
+
+    try {
+      setMetaSuggestion(await suggestNoteMeta(text, controller.signal));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setMetaError(
+        error instanceof Error
+          ? error.message
+          : "Could not suggest a title and tags."
+      );
+    } finally {
+      if (metaAbortRef.current === controller) {
+        setSuggestingMeta(false);
+      }
+    }
+  };
+
+  const applySuggestedTitle = () => {
+    if (!metaSuggestion) return;
+    setTitle(metaSuggestion.title);
+  };
+
+  const applySuggestedTags = () => {
+    if (!metaSuggestion) return;
+    setTags(normalizeTags([...tags, ...metaSuggestion.tags]));
+  };
+
   if (loading && isEditing && !richTextValue) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-24 px-6 mt-8 mb-20">
@@ -338,6 +390,31 @@ export const QuillEditor = () => {
             <div className="mt-4">
               <TagInput tags={tags} onChange={setTags} />
             </div>
+            <TitleTagSuggest
+              loading={suggestingMeta}
+              error={metaError}
+              suggestion={metaSuggestion}
+              untitled={untitled}
+              disabled={!stripHtml(richTextValue)}
+              onSuggest={handleSuggestMeta}
+              onAcceptTitle={() => {
+                applySuggestedTitle();
+                setMetaSuggestion(null);
+              }}
+              onAcceptTags={() => {
+                applySuggestedTags();
+                setMetaSuggestion(null);
+              }}
+              onAcceptAll={() => {
+                applySuggestedTitle();
+                applySuggestedTags();
+                setMetaSuggestion(null);
+              }}
+              onDiscard={() => {
+                setMetaSuggestion(null);
+                setMetaError("");
+              }}
+            />
           </div>
 
           <div className="editor-container">

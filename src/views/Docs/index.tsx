@@ -53,7 +53,7 @@ export const DocsPage: React.FC = () => {
               Create a note from the home page or My Notes, give it a title, and
               start writing. Save the note to open it in read view. From there
               you can edit, pin, tag, duplicate, download, summarize, extract
-              actions, or move it to trash.
+              actions, ask the note a question, or move it to trash.
             </p>
             <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
               <li>
@@ -128,11 +128,14 @@ export const DocsPage: React.FC = () => {
               never shown in the app.
             </p>
             <p className="mt-4 leading-relaxed text-gray-600 dark:text-gray-300">
-              On a saved note, Summarize creates a short overview and key
-              points. Extract actions finds tasks in the note and lets you add
-              them as a checklist. These features send the note text to an AI
-              service. API keys stay on the server and are never shown in the
-              app.
+              While writing, Suggest title and tags proposes a title and tags
+              from the note. Review the suggestion, then use the title, add the
+              tags, or discard it. On a saved note, Summarize creates a short
+              overview and key points. Extract actions finds tasks in the note
+              and lets you add them as a checklist. Ask this note answers a
+              question using only that note. These features send the note text
+              to an AI service. API keys stay on the server and are never shown
+              in the app.
             </p>
           </section>
 
@@ -166,6 +169,10 @@ export const DocsPage: React.FC = () => {
             <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
               <li>Pin important notes so they stay at the top of the list.</li>
               <li>Add tags while writing or from the note details page.</li>
+              <li>
+                While writing, you can ask AI to suggest a title and tags, then
+                confirm before they are applied.
+              </li>
               <li>Duplicate a note when you want a copy to edit separately.</li>
               <li>
                 Delete moves a note to Trash. Restore it later, or delete it

@@ -1,7 +1,11 @@
 import { ListChecks, Sparkles, X } from "lucide-react";
-import { FC } from "react";
+import { FC, KeyboardEvent } from "react";
 
-import { NoteAssistAction, NoteSummary } from "../../ai/note-assist";
+import {
+  ASK_NOTE_PROMPTS,
+  NoteAssistAction,
+  NoteSummary,
+} from "../../ai/note-assist";
 import { Button } from "../Forms";
 
 type NoteAiPanelProps = {
@@ -10,10 +14,14 @@ type NoteAiPanelProps = {
   error: string;
   summary: NoteSummary | null;
   actions: string[] | null;
+  question: string;
+  answer: string;
   canAddActions: boolean;
   onSummarize: () => void;
   onExtractActions: () => void;
   onAddActions: () => void;
+  onQuestionChange: (value: string) => void;
+  onAsk: (question?: string) => void;
   onClose: () => void;
 };
 
@@ -23,13 +31,24 @@ export const NoteAiPanel: FC<NoteAiPanelProps> = ({
   error,
   summary,
   actions,
+  question,
+  answer,
   canAddActions,
   onSummarize,
   onExtractActions,
   onAddActions,
+  onQuestionChange,
+  onAsk,
   onClose,
 }) => {
-  const hasResult = Boolean(summary || actions);
+  const hasResult = Boolean(summary || actions || answer);
+
+  const handleQuestionKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onAsk();
+    }
+  };
 
   return (
     <div className="mb-8 rounded-xl border border-purple-100 bg-purple-50/70 p-5 dark:border-purple-900 dark:bg-gray-900/60">
@@ -61,6 +80,48 @@ export const NoteAiPanel: FC<NoteAiPanelProps> = ({
             handleClick={onExtractActions}
             disabled={loading}
           />
+        </div>
+      </div>
+
+      <div className="mb-4">
+        <label
+          htmlFor="ask-this-note"
+          className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+        >
+          Ask this note
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id="ask-this-note"
+            type="text"
+            value={question}
+            onChange={(event) => onQuestionChange(event.target.value)}
+            onKeyDown={handleQuestionKeyDown}
+            placeholder="What did I decide?"
+            disabled={loading}
+            className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+          />
+          <button
+            type="button"
+            onClick={() => onAsk()}
+            disabled={loading}
+            className="rounded bg-primary px-4 py-2 text-sm text-white hover:bg-opacity-90 disabled:opacity-60"
+          >
+            {loading && activeAction === "ask" ? "Asking..." : "Ask"}
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {ASK_NOTE_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onAsk(prompt)}
+              disabled={loading}
+              className="rounded-full border border-purple-200 px-2.5 py-1 text-xs text-purple-700 hover:bg-purple-100 disabled:opacity-60 dark:border-purple-800 dark:text-purple-300 dark:hover:bg-purple-950"
+            >
+              {prompt}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -123,6 +184,12 @@ export const NoteAiPanel: FC<NoteAiPanelProps> = ({
             </>
           )}
         </div>
+      )}
+
+      {answer && (
+        <p className="leading-relaxed text-gray-800 dark:text-gray-100">
+          {answer}
+        </p>
       )}
 
       {hasResult && !loading && (

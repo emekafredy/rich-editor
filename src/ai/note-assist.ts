@@ -1,12 +1,26 @@
-export type NoteAssistAction = "summarize" | "extract-actions";
+export type NoteAssistAction =
+  | "summarize"
+  | "extract-actions"
+  | "suggest-meta"
+  | "ask";
 
 export type NoteSummary = {
   summary: string;
   keyPoints: string[];
 };
 
+export type NoteMetaSuggestion = {
+  title: string;
+  tags: string[];
+};
+
+export const ASK_NOTE_PROMPTS = [
+  "What did I decide?",
+  "List the open questions.",
+];
+
 const requestNoteAssist = async (
-  payload: { action: NoteAssistAction; text: string },
+  payload: { action: NoteAssistAction; text: string; question?: string },
   signal?: AbortSignal
 ) => {
   const timeout = new AbortController();
@@ -26,6 +40,9 @@ const requestNoteAssist = async (
       summary?: string;
       keyPoints?: string[];
       actions?: string[];
+      title?: string;
+      tags?: string[];
+      answer?: string;
       error?: string;
     };
 
@@ -69,6 +86,37 @@ export const extractNoteActions = async (
     signal
   );
   return data.actions || [];
+};
+
+export const suggestNoteMeta = async (text: string, signal?: AbortSignal) => {
+  const data = await requestNoteAssist(
+    { action: "suggest-meta", text },
+    signal
+  );
+  if (!data.title) {
+    throw new Error(data.error || "Could not suggest a title and tags.");
+  }
+
+  return {
+    title: data.title,
+    tags: data.tags || [],
+  };
+};
+
+export const askThisNote = async (
+  text: string,
+  question: string,
+  signal?: AbortSignal
+) => {
+  const data = await requestNoteAssist(
+    { action: "ask", text, question },
+    signal
+  );
+  if (!data.answer) {
+    throw new Error(data.error || "Could not answer that question.");
+  }
+
+  return data.answer;
 };
 
 export const escapeHtml = (value: string) =>

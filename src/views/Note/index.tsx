@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import {
   actionsToChecklistHtml,
+  askThisNote,
   extractNoteActions,
   NoteAssistAction,
   NoteSummary,
@@ -43,6 +44,8 @@ export const NoteDetailsPage: React.FC = () => {
   const [aiError, setAiError] = useState("");
   const [summary, setSummary] = useState<NoteSummary | null>(null);
   const [actions, setActions] = useState<string[] | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
   const contentRef = useRef<HTMLDivElement | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
 
@@ -50,6 +53,8 @@ export const NoteDetailsPage: React.FC = () => {
     loadNote();
     setSummary(null);
     setActions(null);
+    setQuestion("");
+    setAnswer("");
     setAiError("");
     aiAbortRef.current?.abort();
   }, [id]);
@@ -119,10 +124,16 @@ export const NoteDetailsPage: React.FC = () => {
     return [note.title, stripHtml(note.content)].filter(Boolean).join("\n\n");
   };
 
-  const runNoteAi = async (action: NoteAssistAction) => {
+  const runNoteAi = async (action: NoteAssistAction, nextQuestion?: string) => {
     const text = getNoteText();
     if (!text) {
       setAiError("Add some note text before using AI.");
+      return;
+    }
+
+    const asked = (nextQuestion ?? question).trim();
+    if (action === "ask" && !asked) {
+      setAiError("Ask a question about this note.");
       return;
     }
 
@@ -134,12 +145,16 @@ export const NoteDetailsPage: React.FC = () => {
     setAiError("");
     setSummary(null);
     setActions(null);
+    setAnswer("");
+    if (nextQuestion) setQuestion(nextQuestion);
 
     try {
       if (action === "summarize") {
         setSummary(await summarizeNote(text, controller.signal));
-      } else {
+      } else if (action === "extract-actions") {
         setActions(await extractNoteActions(text, controller.signal));
+      } else if (action === "ask") {
+        setAnswer(await askThisNote(text, asked, controller.signal));
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -257,13 +272,18 @@ export const NoteDetailsPage: React.FC = () => {
               error={aiError}
               summary={summary}
               actions={actions}
+              question={question}
+              answer={answer}
               canAddActions={!note.deletedAt}
               onSummarize={() => runNoteAi("summarize")}
               onExtractActions={() => runNoteAi("extract-actions")}
               onAddActions={handleAddActions}
+              onQuestionChange={setQuestion}
+              onAsk={(nextQuestion) => runNoteAi("ask", nextQuestion)}
               onClose={() => {
                 setSummary(null);
                 setActions(null);
+                setAnswer("");
                 setAiError("");
               }}
             />
