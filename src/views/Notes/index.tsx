@@ -209,7 +209,7 @@ export const NotesPage: React.FC = () => {
                   className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-purple-50 dark:text-gray-100 dark:hover:bg-gray-700"
                   onClick={() => {
                     setActionsOpen(false);
-                    navigate("/editor");
+                    navigate("/create");
                   }}
                 >
                   <Plus size={16} />
@@ -362,7 +362,7 @@ export const NotesPage: React.FC = () => {
             </p>
             {view === "notes" && !searchQuery && !selectedTag && (
               <button
-                onClick={() => navigate("/editor")}
+                onClick={() => navigate("/create")}
                 className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition-all duration-300"
               >
                 Create Note

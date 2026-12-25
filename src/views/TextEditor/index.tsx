@@ -1,6 +1,6 @@
 import { Plus, Save } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { suggestNoteMeta, NoteMetaSuggestion } from "../../ai/note-assist";
 import RichTextEditor from "../../components/Editor";
@@ -9,6 +9,7 @@ import { Button } from "../../components/Forms";
 import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
 import { downloadNoteDocx, downloadNotePdf } from "../../note-download";
+import { getNoteTemplate } from "../../note-templates";
 import {
   clearDraft,
   downloadFile,
@@ -25,6 +26,8 @@ export const QuillEditor = () => {
   const navigate = useNavigate();
   const { saveNote, getNote } = useNotes();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const templateId = searchParams.get("template");
 
   const [title, setTitle] = useState<string>("");
   const [tags, setTags] = useState<string[]>([]);
@@ -55,6 +58,16 @@ export const QuillEditor = () => {
       return;
     }
 
+    const template = getNoteTemplate(templateId);
+    if (template) {
+      setTitle(template.title);
+      setRichTextValue(template.content);
+      setTags(template.tags);
+      setDraftRestored(false);
+      setDraftStatus("");
+      return;
+    }
+
     const draft = loadDraft();
     if (draft && (draft.title || draft.content || draft.tags?.length)) {
       setTitle(draft.title);
@@ -63,7 +76,7 @@ export const QuillEditor = () => {
       setDraftRestored(true);
       setDraftStatus("Draft restored");
     }
-  }, [id]);
+  }, [id, templateId]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {

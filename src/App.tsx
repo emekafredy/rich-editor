@@ -4,6 +4,7 @@ import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Footer } from "./components/Layouts/Footer";
 import { Header } from "./components/Layouts/Header";
 import { useTheme } from "./context/ThemeProvider";
+import { CreateNotePage } from "./views/CreateNote";
 import { DocsPage } from "./views/Docs";
 import { LandingPage } from "./views/Landing";
 import { NoteDetailsPage } from "./views/Note";
@@ -39,7 +40,7 @@ const AppShortcuts = () => {
       if (key === "n") {
         event.preventDefault();
         const next = new CustomEvent("app-new-note", { cancelable: true });
-        if (window.dispatchEvent(next)) navigate("/editor");
+        if (window.dispatchEvent(next)) navigate("/create");
       }
 
       if (key === "k") {
@@ -72,6 +73,7 @@ function App() {
       <Header />
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/create" element={<CreateNotePage />} />
         <Route path="/editor" element={<QuillEditor />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/editor/:id" element={<QuillEditor />} />

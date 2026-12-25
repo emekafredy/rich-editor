@@ -64,7 +64,7 @@ export const Footer = () => {
             <ul className="space-y-2">
               <li>
                 <Link
-                  to="/editor"
+                  to="/create"
                   className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300"
                   onClick={() => window.scrollTo(0, 0)}
                 >

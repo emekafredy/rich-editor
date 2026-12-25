@@ -50,15 +50,17 @@ export const DocsPage: React.FC = () => {
               Getting started
             </h2>
             <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
-              Create a note from the home page or My Notes, give it a title, and
-              start writing. Save the note to open it in read view. From there
+              Create a note from the home page or My Notes. Choose a blank note
+              or start from a template such as Quote, Meeting notes, Project
+              plan, Daily journal, or Task list. Give it a title, then start
+              writing. Save the note to open it in read view. From there
               you can edit, pin, tag, duplicate, download, summarize, extract
               actions, ask the note a question, or move it to trash.
             </p>
             <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
               <li>
                 <Link
-                  to="/editor"
+                  to="/create"
                   className="text-purple-600 hover:underline dark:text-purple-400"
                 >
                   Create a note
@@ -217,7 +219,7 @@ export const DocsPage: React.FC = () => {
                     <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
                       Cmd/Ctrl + N
                     </td>
-                    <td className="px-4 py-3">Create a new note</td>
+                    <td className="px-4 py-3">Choose how to create a note</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
