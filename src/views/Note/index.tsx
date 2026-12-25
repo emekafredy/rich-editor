@@ -2,13 +2,23 @@ import { ArrowLeft, Copy, Edit3, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import {
+  actionsToChecklistHtml,
+  extractNoteActions,
+  NoteAssistAction,
+  NoteSummary,
+  summarizeNote,
+} from "../../ai/note-assist";
 import { DownloadNoteMenu } from "../../components/DownloadNoteMenu";
 import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
 import { registerEditorBlots } from "../../components/Editor/registerBlots";
+import { NoteAiPanel } from "../../components/Note/NoteAiPanel";
 import { TagInput } from "../../components/TagInput";
 import { useNotes } from "../../context/NotesProvider";
 import { Note } from "../../types/note";
-import { formatHumanDate } from "../../utils";
+import { formatHumanDate, getWordsCount, stripHtml } from "../../utils";
+
+const TEXT_LIMIT = 1000;
 
 registerEditorBlots();
 
@@ -17,6 +27,7 @@ export const NoteDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const {
     getNote,
+    saveNote,
     deleteNote,
     restoreNote,
     permanentlyDeleteNote,
@@ -27,10 +38,20 @@ export const NoteDetailsPage: React.FC = () => {
 
   const [note, setNote] = useState<Note | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiAction, setAiAction] = useState<NoteAssistAction | null>(null);
+  const [aiError, setAiError] = useState("");
+  const [summary, setSummary] = useState<NoteSummary | null>(null);
+  const [actions, setActions] = useState<string[] | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     loadNote();
+    setSummary(null);
+    setActions(null);
+    setAiError("");
+    aiAbortRef.current?.abort();
   }, [id]);
 
   useEffect(() => {
@@ -91,6 +112,68 @@ export const NoteDetailsPage: React.FC = () => {
     if (!note || note.deletedAt) return;
     await updateNoteTags(note.id, tags);
     setNote({ ...note, tags });
+  };
+
+  const getNoteText = () => {
+    if (!note) return "";
+    return [note.title, stripHtml(note.content)].filter(Boolean).join("\n\n");
+  };
+
+  const runNoteAi = async (action: NoteAssistAction) => {
+    const text = getNoteText();
+    if (!text) {
+      setAiError("Add some note text before using AI.");
+      return;
+    }
+
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    setAiLoading(true);
+    setAiAction(action);
+    setAiError("");
+    setSummary(null);
+    setActions(null);
+
+    try {
+      if (action === "summarize") {
+        setSummary(await summarizeNote(text, controller.signal));
+      } else {
+        setActions(await extractNoteActions(text, controller.signal));
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setAiError(
+        error instanceof Error ? error.message : "Note AI failed. Try again."
+      );
+    } finally {
+      if (aiAbortRef.current === controller) {
+        setAiLoading(false);
+        setAiAction(null);
+      }
+    }
+  };
+
+  const handleAddActions = async () => {
+    if (!note || note.deletedAt || !actions?.length) return;
+
+    const nextContent = `${note.content}${actionsToChecklistHtml(actions)}`;
+    if (getWordsCount(stripHtml(nextContent)) > TEXT_LIMIT) {
+      setAiError("Adding these actions would go over the 1,000-word limit.");
+      return;
+    }
+
+    try {
+      const saved = await saveNote({ id: note.id, content: nextContent });
+      setNote(saved);
+      setActions(null);
+    } catch (error) {
+      setAiError(
+        error instanceof Error
+          ? error.message
+          : "Could not add the checklist to this note."
+      );
+    }
   };
 
   if (loading) {
@@ -166,6 +249,24 @@ export const NoteDetailsPage: React.FC = () => {
             <div className="mb-8">
               <TagInput tags={note.tags} onChange={handleTagsChange} />
             </div>
+          )}
+          {!note.deletedAt && (
+            <NoteAiPanel
+              loading={aiLoading}
+              activeAction={aiAction}
+              error={aiError}
+              summary={summary}
+              actions={actions}
+              canAddActions={!note.deletedAt}
+              onSummarize={() => runNoteAi("summarize")}
+              onExtractActions={() => runNoteAi("extract-actions")}
+              onAddActions={handleAddActions}
+              onClose={() => {
+                setSummary(null);
+                setActions(null);
+                setAiError("");
+              }}
+            />
           )}
           {note.deletedAt && note.tags.length > 0 && (
             <div className="mb-8 flex flex-wrap gap-2">

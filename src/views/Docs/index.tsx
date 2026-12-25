@@ -42,7 +42,7 @@ export const DocsPage: React.FC = () => {
           <p className="mb-10 max-w-3xl text-lg leading-relaxed text-gray-600 dark:text-gray-300">
             Editor is a local-first notes app. You can write rich notes, embed
             media, and organize everything in this browser. Notes stay on your
-            device unless you export your notes.
+            device unless you export them or use an AI feature.
           </p>
 
           <section id="getting-started" className="mb-12 scroll-mt-28">
@@ -52,7 +52,8 @@ export const DocsPage: React.FC = () => {
             <p className="mb-4 leading-relaxed text-gray-600 dark:text-gray-300">
               Create a note from the home page or My Notes, give it a title, and
               start writing. Save the note to open it in read view. From there
-              you can edit, pin, tag, duplicate, download, or move it to trash.
+              you can edit, pin, tag, duplicate, download, summarize, extract
+              actions, or move it to trash.
             </p>
             <ul className="list-disc space-y-2 pl-5 text-gray-600 dark:text-gray-300">
               <li>
@@ -125,6 +126,13 @@ export const DocsPage: React.FC = () => {
               Writing assist sends the selected note text to an AI service so it
               can generate a suggestion. API keys stay on the server and are
               never shown in the app.
+            </p>
+            <p className="mt-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              On a saved note, Summarize creates a short overview and key
+              points. Extract actions finds tasks in the note and lets you add
+              them as a checklist. These features send the note text to an AI
+              service. API keys stay on the server and are never shown in the
+              app.
             </p>
           </section>
 

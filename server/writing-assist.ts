@@ -138,7 +138,7 @@ const buildPrompt = (request: WritingAssistRequest) => {
     .join("\n");
 };
 
-const stripModelWrapper = (value: string) => {
+export const stripModelWrapper = (value: string) => {
   const trimmed = value.trim();
   const fenced = trimmed.match(/^```(?:\w+)?\n?([\s\S]*?)\n?```$/);
   return (fenced ? fenced[1] : trimmed).trim();
@@ -237,8 +237,7 @@ const callGroq = async (apiKey: string, model: string, prompt: string) => {
           messages: [
             {
               role: "system",
-              content:
-                "You rewrite or continue notes. Reply with the resulting text only.",
+              content: "Reply with the requested output only.",
             },
             { role: "user", content: prompt },
           ],
@@ -255,27 +254,26 @@ const callGroq = async (apiKey: string, model: string, prompt: string) => {
   }
 };
 
-export const runWritingAssist = async (
-  request: WritingAssistRequest,
+export const generateAiText = async (
+  prompt: string,
   keys: WritingAssistKeys
-): Promise<{ text: string }> => {
+): Promise<string> => {
   const geminiKey = cleanKey(keys.gemini);
   const groqKey = cleanKey(keys.groq);
-  const prompt = buildPrompt(request);
 
   if (!geminiKey && !groqKey) {
-    throw new Error("Writing assist is not configured.");
+    throw new Error("AI is not configured.");
   }
 
   if (geminiKey) {
     for (const model of GEMINI_MODELS) {
       try {
         const first = await callGemini(geminiKey, model, prompt, true);
-        if (first.ok) return { text: first.text };
+        if (first.ok) return first.text;
 
         if (first.retryWithoutThinking) {
           const retry = await callGemini(geminiKey, model, prompt, false);
-          if (retry.ok) return { text: retry.text };
+          if (retry.ok) return retry.text;
         }
       } catch {
         // Try the next Gemini model, then Groq.
@@ -287,14 +285,22 @@ export const runWritingAssist = async (
     for (const model of GROQ_MODELS) {
       try {
         const text = await callGroq(groqKey, model, prompt);
-        if (text) return { text };
+        if (text) return text;
       } catch {
         // Try the next Groq model.
       }
     }
   }
 
-  throw new Error("Writing assist is unavailable right now.");
+  throw new Error("AI is unavailable right now.");
+};
+
+export const runWritingAssist = async (
+  request: WritingAssistRequest,
+  keys: WritingAssistKeys
+): Promise<{ text: string }> => {
+  const text = await generateAiText(buildPrompt(request), keys);
+  return { text };
 };
 
 export const handleWritingAssistPayload = async (
@@ -312,7 +318,7 @@ export const handleWritingAssistPayload = async (
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Writing assist failed.";
-    const status = message === "Writing assist is not configured." ? 503 : 502;
+    const status = message === "AI is not configured." ? 503 : 502;
     return { status, body: { error: message } };
   }
 };

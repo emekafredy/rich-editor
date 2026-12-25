@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 
+import { handleNoteAssistPayload } from "./server/note-assist";
 import { handleWritingAssistPayload } from "./server/writing-assist";
 
 const readBody = (req: IncomingMessage) =>
@@ -45,7 +46,7 @@ const writingAssistPlugin = (): Plugin => {
   }, mode: string) => {
     middlewares.use(async (req, res, next) => {
       const url = req.url?.split("?")[0];
-      if (url !== "/api/writing-assist") {
+      if (url !== "/api/writing-assist" && url !== "/api/note-assist") {
         next();
         return;
       }
@@ -59,10 +60,14 @@ const writingAssistPlugin = (): Plugin => {
         const env = loadEnv(mode, process.cwd(), "");
         const raw = await readBody(req);
         const payload = raw ? JSON.parse(raw) : {};
-        const result = await handleWritingAssistPayload(payload, {
+        const keys = {
           gemini: env.GEMINI_API_KEY,
           groq: env.GROQ_CONSOLE_API_KEY,
-        });
+        };
+        const result =
+          url === "/api/note-assist"
+            ? await handleNoteAssistPayload(payload, keys)
+            : await handleWritingAssistPayload(payload, keys);
         sendJson(res, result.status, result.body);
       } catch {
         sendJson(res, 400, { error: "Invalid request." });
