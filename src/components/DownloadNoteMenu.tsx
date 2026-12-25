@@ -2,6 +2,7 @@ import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { downloadNoteDocx, downloadNotePdf } from "../note-download";
+import { AppDialog } from "./AppDialog";
 
 type DownloadNoteMenuProps = {
   title: string;
@@ -20,6 +21,7 @@ export const DownloadNoteMenu: React.FC<DownloadNoteMenuProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<"pdf" | "docx" | null>(null);
+  const [notice, setNotice] = useState("");
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -54,13 +56,14 @@ export const DownloadNoteMenu: React.FC<DownloadNoteMenuProps> = ({
       }
     } catch (error) {
       console.error("Error downloading note:", error);
-      alert("Could not download this note. Please try again.");
+      setNotice("Could not download this note. Please try again.");
     } finally {
       setBusy(null);
     }
   };
 
   return (
+    <>
     <div className="relative" ref={menuRef}>
       <button
         type="button"
@@ -98,5 +101,15 @@ export const DownloadNoteMenu: React.FC<DownloadNoteMenuProps> = ({
         </div>
       )}
     </div>
+    <AppDialog
+      open={Boolean(notice)}
+      title="Download failed"
+      message={notice}
+      confirmLabel="OK"
+      hideCancel
+      onClose={() => setNotice("")}
+      onConfirm={() => setNotice("")}
+    />
+    </>
   );
 };

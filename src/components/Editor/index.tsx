@@ -6,6 +6,7 @@ import {
   WritingAssistAction,
   WritingAssistTone,
 } from "../../ai/writing-assist";
+import { AppDialog } from "../AppDialog";
 import { EditorToolsBar } from "./EditorToolsBar";
 import { EmbedOptionsMenu } from "./EmbedOptionsMenu";
 import { FindReplaceBar } from "./FindReplaceBar";
@@ -184,6 +185,9 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const [linkPreviewUrl, setLinkPreviewUrl] = useState("");
   const [linkPreviewError, setLinkPreviewError] = useState("");
   const [linkPreviewLoading, setLinkPreviewLoading] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
+  const [captionValue, setCaptionValue] = useState("");
+  const [notice, setNotice] = useState("");
   const tableEditingRef = useRef(false);
   const tableCaretRef = useRef<TableCaret | null>(null);
   const [quillValue, setQuillValue] = useState(value);
@@ -1157,11 +1161,20 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     const image = selectedImageRef.current;
     if (!image) return;
 
-    const caption = window.prompt("Image caption", image.getAttribute("alt") || "");
-    if (caption === null) return;
+    setCaptionValue(image.getAttribute("alt") || "");
+    setCaptionOpen(true);
+  };
 
-    image.setAttribute("alt", caption);
+  const saveImageCaption = () => {
+    const image = selectedImageRef.current;
+    if (!image) {
+      setCaptionOpen(false);
+      return;
+    }
+
+    image.setAttribute("alt", captionValue);
     emitHtml();
+    setCaptionOpen(false);
   };
 
   const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
@@ -1173,7 +1186,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     try {
       await insertImageFile(file);
     } catch (error) {
-      window.alert(
+      setNotice(
         error instanceof Error ? error.message : "Could not insert that image."
       );
     }
@@ -1189,7 +1202,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     try {
       await insertImageFile(file);
     } catch (error) {
-      window.alert(
+      setNotice(
         error instanceof Error ? error.message : "Could not paste that image."
       );
     }
@@ -1469,6 +1482,34 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         setSelectedProvider={setSelectedPostProvider}
         socialMediaEmbedModalOpen={socialMediaEmbedModalOpen}
         setSocialMediaEmbedModalOpen={setSocialMediaEmbedModalOpen}
+      />
+
+      <AppDialog
+        open={captionOpen}
+        title="Image caption"
+        confirmLabel="Save caption"
+        cancelLabel="Cancel"
+        onClose={() => setCaptionOpen(false)}
+        onConfirm={saveImageCaption}
+      >
+        <label className="mt-4 block text-sm text-gray-600 dark:text-gray-300">
+          Caption
+          <input
+            type="text"
+            value={captionValue}
+            onChange={(event) => setCaptionValue(event.target.value)}
+            className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-purple-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+          />
+        </label>
+      </AppDialog>
+      <AppDialog
+        open={Boolean(notice)}
+        title="Could not add image"
+        message={notice}
+        confirmLabel="OK"
+        hideCancel
+        onClose={() => setNotice("")}
+        onConfirm={() => setNotice("")}
       />
     </div>
   );

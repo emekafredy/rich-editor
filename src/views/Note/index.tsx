@@ -10,6 +10,7 @@ import {
   NoteSummary,
   summarizeNote,
 } from "../../ai/note-assist";
+import { AppDialog } from "../../components/AppDialog";
 import { DownloadNoteMenu } from "../../components/DownloadNoteMenu";
 import { hydrateSocialEmbeds } from "../../components/Editor/hydrateSocialEmbeds";
 import { registerEditorBlots } from "../../components/Editor/registerBlots";
@@ -46,6 +47,7 @@ export const NoteDetailsPage: React.FC = () => {
   const [actions, setActions] = useState<string[] | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
+  const [notice, setNotice] = useState("");
   const contentRef = useRef<HTMLDivElement | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
 
@@ -90,7 +92,7 @@ export const NoteDetailsPage: React.FC = () => {
       navigate("/notes");
     } catch (error) {
       console.error("Error deleting note:", error);
-      alert("Failed to delete note. Please try again.");
+      setNotice("Failed to delete note. Please try again.");
     }
   };
 
@@ -360,6 +362,16 @@ export const NoteDetailsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <AppDialog
+        open={Boolean(notice)}
+        title="Could not delete note"
+        message={notice}
+        confirmLabel="OK"
+        hideCancel
+        onClose={() => setNotice("")}
+        onConfirm={() => setNotice("")}
+      />
     </div>
   );
 };

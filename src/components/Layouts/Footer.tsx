@@ -26,7 +26,8 @@ export const Footer = () => {
               </span>
             </Link>
             <p className="text-gray-600 dark:text-gray-400 mb-4 max-w-md">
-              Write, create, and share with embedded media support.
+              Write, create, and use AI to summarize, extract actions, and ask
+              questions about your notes.
             </p>
             <div className="flex gap-4">
               <a
@@ -78,22 +79,6 @@ export const Footer = () => {
                   onClick={() => window.scrollTo(0, 0)}
                 >
                   My Notes
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="#"
-                  className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300"
-                >
-                  Features
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="#"
-                  className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-300"
-                >
-                  Pricing
                 </Link>
               </li>
             </ul>

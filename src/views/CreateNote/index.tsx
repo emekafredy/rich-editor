@@ -2,6 +2,7 @@ import { FilePlus, FileText, LayoutTemplate } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { AppDialog } from "../../components/AppDialog";
 import { NOTE_TEMPLATES } from "../../note-templates";
 import { clearDraft, loadDraft } from "../../utils";
 
@@ -13,12 +14,11 @@ const hasUnsavedDraft = () => {
 export const CreateNotePage: React.FC = () => {
   const navigate = useNavigate();
   const [choosingTemplate, setChoosingTemplate] = useState(false);
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
 
-  const confirmDraftReplace = () => {
-    if (!hasUnsavedDraft()) return true;
-    return window.confirm(
-      "You have an unsaved draft. Start this note anyway? The draft will be replaced."
-    );
+  const openTemplate = (templateId: string) => {
+    clearDraft();
+    navigate(`/editor?template=${templateId}`);
   };
 
   const startBlankNote = () => {
@@ -26,9 +26,11 @@ export const CreateNotePage: React.FC = () => {
   };
 
   const startFromTemplate = (templateId: string) => {
-    if (!confirmDraftReplace()) return;
-    clearDraft();
-    navigate(`/editor?template=${templateId}`);
+    if (hasUnsavedDraft()) {
+      setPendingTemplateId(templateId);
+      return;
+    }
+    openTemplate(templateId);
   };
 
   return (
@@ -78,7 +80,7 @@ export const CreateNotePage: React.FC = () => {
               </h2>
               <p className="mt-2 text-gray-600 dark:text-gray-300">
                 Start from a ready-made note for a quote, meeting, plan,
-                journal, or task list.
+                journal, research, interview, or another purpose.
               </p>
             </button>
           </div>
@@ -114,6 +116,21 @@ export const CreateNotePage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <AppDialog
+        open={Boolean(pendingTemplateId)}
+        title="Replace unsaved draft?"
+        message="You have an unsaved draft. Start this note anyway? The draft will be replaced."
+        confirmLabel="Start this note"
+        cancelLabel="Keep draft"
+        onClose={() => setPendingTemplateId(null)}
+        onConfirm={() => {
+          if (!pendingTemplateId) return;
+          const templateId = pendingTemplateId;
+          setPendingTemplateId(null);
+          openTemplate(templateId);
+        }}
+      />
     </div>
   );
 };

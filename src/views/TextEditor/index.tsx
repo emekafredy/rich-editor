@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { suggestNoteMeta, NoteMetaSuggestion } from "../../ai/note-assist";
+import { AppDialog } from "../../components/AppDialog";
 import RichTextEditor from "../../components/Editor";
 import { TitleTagSuggest } from "../../components/Editor/TitleTagSuggest";
 import { Button } from "../../components/Forms";
@@ -41,6 +42,8 @@ export const QuillEditor = () => {
   const [metaError, setMetaError] = useState("");
   const [metaSuggestion, setMetaSuggestion] =
     useState<NoteMetaSuggestion | null>(null);
+  const [leaveAction, setLeaveAction] = useState<"back" | "create" | null>(null);
+  const [notice, setNotice] = useState("");
   const savedSnapshotRef = useRef({ title: "", content: "", tags: [] as string[] });
   const autosaveTimerRef = useRef<number | null>(null);
   const metaAbortRef = useRef<AbortController | null>(null);
@@ -87,9 +90,8 @@ export const QuillEditor = () => {
 
     const onNewNote = (event: Event) => {
       if (!isDirty) return;
-      if (!window.confirm("You have unsaved changes. Leave anyway?")) {
-        event.preventDefault();
-      }
+      event.preventDefault();
+      setLeaveAction("create");
     };
 
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -212,7 +214,7 @@ export const QuillEditor = () => {
       navigate(`/note/${savedNote.id}`);
     } catch (error) {
       console.error("Error saving note:", error);
-      alert(
+      setNotice(
         error instanceof Error
           ? error.message
           : "Failed to save note. Please try again."
@@ -223,7 +225,18 @@ export const QuillEditor = () => {
   };
 
   const handleCancel = () => {
-    if (isDirty && !window.confirm("You have unsaved changes. Leave anyway?")) {
+    if (isDirty) {
+      setLeaveAction("back");
+      return;
+    }
+    navigate(-1);
+  };
+
+  const confirmLeave = () => {
+    const action = leaveAction;
+    setLeaveAction(null);
+    if (action === "create") {
+      navigate("/create");
       return;
     }
     navigate(-1);
@@ -285,7 +298,7 @@ export const QuillEditor = () => {
     } catch (error) {
       console.error("Error downloading PDF:", error);
       setDraftStatus("Could not download PDF");
-      alert("Could not download this note as PDF. Please try again.");
+      setNotice("Could not download this note as PDF. Please try again.");
     }
   };
 
@@ -298,7 +311,7 @@ export const QuillEditor = () => {
     } catch (error) {
       console.error("Error downloading Word file:", error);
       setDraftStatus("Could not download Word file");
-      alert("Could not download this note as Word. Please try again.");
+      setNotice("Could not download this note as Word. Please try again.");
     }
   };
 
@@ -498,6 +511,25 @@ export const QuillEditor = () => {
           </div>
         </div>
       </div>
+
+      <AppDialog
+        open={Boolean(leaveAction)}
+        title="Leave this note?"
+        message="You have unsaved changes. Leave anyway?"
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        onClose={() => setLeaveAction(null)}
+        onConfirm={confirmLeave}
+      />
+      <AppDialog
+        open={Boolean(notice)}
+        title="Something went wrong"
+        message={notice}
+        confirmLabel="OK"
+        hideCancel
+        onClose={() => setNotice("")}
+        onConfirm={() => setNotice("")}
+      />
     </div>
   );
 };
