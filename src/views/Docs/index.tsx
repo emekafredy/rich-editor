@@ -91,7 +91,10 @@ export const DocsPage: React.FC = () => {
                 /
               </code>{" "}
               to open a menu of toolbar commands, then keep typing to filter and
-              choose an option. Markdown shortcuts also work as you type. Start a line with{" "}
+              choose an option. Related commands such as headings, format,
+              media, blocks, lists, adjust, and writing assistant are grouped.
+              Hover a group to see its options.
+              Markdown shortcuts also work as you type. Start a line with{" "}
               <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
                 #
               </code>{" "}
@@ -109,6 +112,19 @@ export const DocsPage: React.FC = () => {
               </code>{" "}
               for a quote. The editor also shows word count, character count,
               and estimated reading time. Notes can be up to 1,000 words.
+            </p>
+            <p className="mt-4 leading-relaxed text-gray-600 dark:text-gray-300">
+              Highlight text to open writing assistant options, use Assist in
+              the editor, or type{" "}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-800 dark:bg-gray-800 dark:text-gray-100">
+                /
+              </code>{" "}
+              and open Writing assistant, to continue, rewrite, shorten,
+              expand, fix grammar, or change the tone of the selected text or
+              the current note. Review the preview, then accept or discard it.
+              Writing assist sends the selected note text to an AI service so it
+              can generate a suggestion. API keys stay on the server and are
+              never shown in the app.
             </p>
           </section>
 

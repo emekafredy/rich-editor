@@ -82,8 +82,26 @@
   @apply max-w-full h-auto rounded-lg my-4 !important;
 }
 
+.slash-command-root,
+.selection-assist-menu {
+  @apply fixed z-50;
+}
+
+.selection-assist-menu {
+  @apply w-52 rounded-lg border border-gray-300 bg-white py-2 shadow-xl dark:border-gray-600 dark:bg-gray-800;
+}
+
+.slash-command-menu,
+.slash-command-submenu {
+  @apply max-h-72 overflow-y-auto rounded-lg border border-gray-300 bg-white py-2 shadow-xl dark:border-gray-600 dark:bg-gray-800;
+}
+
 .slash-command-menu {
-  @apply absolute z-30 max-h-72 w-72 overflow-y-auto rounded-lg border border-gray-300 bg-white py-2 shadow-xl dark:border-gray-600 dark:bg-gray-800;
+  @apply w-72;
+}
+
+.slash-command-submenu {
+  @apply absolute z-40 w-52;
 }
 
 .slash-command-hint,
@@ -102,6 +120,10 @@
 
 .slash-command-group {
   @apply text-xs text-gray-400 dark:text-gray-500;
+}
+
+.slash-command-chevron {
+  @apply text-gray-400 dark:text-gray-500;
 }
 
 .editor-tool-btn {

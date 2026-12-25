@@ -2,6 +2,7 @@ import {
   Redo2,
   Search,
   Share2,
+  Sparkles,
   Table,
   Undo2,
 } from "lucide-react";
@@ -14,6 +15,7 @@ type EditorToolsBarProps = {
   onInsertTable: () => void;
   onSocialEmbed: () => void;
   onLinkPreview: () => void;
+  onWritingAssist: () => void;
 };
 
 export const EditorToolsBar: FC<EditorToolsBarProps> = ({
@@ -23,6 +25,7 @@ export const EditorToolsBar: FC<EditorToolsBarProps> = ({
   onInsertTable,
   onSocialEmbed,
   onLinkPreview,
+  onWritingAssist,
 }) => {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-2 dark:border-gray-700">
@@ -48,6 +51,10 @@ export const EditorToolsBar: FC<EditorToolsBarProps> = ({
       </button>
       <button type="button" className="editor-tool-btn" onClick={onLinkPreview} title="Insert link preview">
         Link preview
+      </button>
+      <button type="button" className="editor-tool-btn" onClick={onWritingAssist} title="Writing assist">
+        <Sparkles size={16} />
+        Assist
       </button>
     </div>
   );

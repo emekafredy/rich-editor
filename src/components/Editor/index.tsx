@@ -1,14 +1,23 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ReactQuill, { Quill } from "react-quill";
 
+import {
+  requestWritingAssist,
+  WritingAssistAction,
+  WritingAssistTone,
+} from "../../ai/writing-assist";
 import { EditorToolsBar } from "./EditorToolsBar";
 import { EmbedOptionsMenu } from "./EmbedOptionsMenu";
 import { FindReplaceBar } from "./FindReplaceBar";
+import { SelectionAssistMenu } from "./SelectionAssistMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { WritingAssistModal } from "./WritingAssistModal";
 import {
-  filterSlashCommands,
   getSlashMatch,
+  getSlashMenuItems,
+  isSlashGroup,
   SlashCommand,
+  SlashMenuItem,
 } from "./slashCommands";
 import {
   EMBED_BLOCK_SELECTOR,
@@ -47,6 +56,11 @@ import {
 registerEditorBlots();
 
 const TEXT_LIMIT = 1000;
+const NOTE_EMBED_SELECTOR =
+  "img, iframe, video, .ql-table-embed, .ql-link-preview, .ql-facebook-embed, .ql-twitter-embed, .ql-instagram-embed, .ql-tiktok-embed";
+
+const getPlainEditorText = (editor: { getText: () => string }) =>
+  editor.getText().replace(/\n$/, "");
 
 type EditorInstance = {
   getText: (index?: number, length?: number) => string;
@@ -181,12 +195,45 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const slashIndexRef = useRef(0);
   const slashQueryRef = useRef("");
   const slashActiveRef = useRef(0);
-  const slashCommandsRef = useRef<SlashCommand[]>([]);
+  const slashCommandsRef = useRef<SlashMenuItem[]>([]);
+  const [slashSubmenuId, setSlashSubmenuId] = useState<string | null>(null);
+  const [slashSubActive, setSlashSubActive] = useState(0);
+  const slashSubmenuIdRef = useRef<string | null>(null);
+  const slashSubActiveRef = useRef(0);
   const applySlashCommandRef = useRef<(command: SlashCommand) => void>(() => {});
   const slashTimerRef = useRef<number | null>(null);
   const updateSlashMenuRef = useRef<(editor: EditorInstance) => void>(() => {});
+  const updateSelectionAssistMenuRef = useRef<(editor: EditorInstance) => void>(
+    () => {}
+  );
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const [selectionAssistOpen, setSelectionAssistOpen] = useState(false);
+  const [selectionAssistPosition, setSelectionAssistPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [assistAction, setAssistAction] =
+    useState<WritingAssistAction>("rewrite");
+  const [assistTone, setAssistTone] = useState<WritingAssistTone>("professional");
+  const [assistOriginal, setAssistOriginal] = useState("");
+  const [assistResult, setAssistResult] = useState("");
+  const [assistError, setAssistError] = useState("");
+  const [assistLoading, setAssistLoading] = useState(false);
+  const [assistScopeLabel, setAssistScopeLabel] = useState(
+    "This will use the current note."
+  );
+  const assistModeRef = useRef<"continue" | "selection" | "note">("note");
+  const assistRangeRef = useRef({ index: 0, length: 0 });
+  const assistAbortRef = useRef<AbortController | null>(null);
+  const assistSnapshotRef = useRef({
+    selection: { index: 0, length: 0 },
+    noteText: "",
+    selectedText: "",
+    hasEmbeds: false,
+    noteLength: 0,
+  });
 
   const {
     errors,
@@ -250,11 +297,34 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   const getEditor = () =>
     quillRef.current?.getEditor() as EditorInstance | undefined;
 
+  const closeSlashSubmenu = () => {
+    slashSubmenuIdRef.current = null;
+    slashSubActiveRef.current = 0;
+    setSlashSubmenuId(null);
+    setSlashSubActive(0);
+  };
+
   const closeSlashMenu = () => {
     slashOpenRef.current = false;
     setSlashOpen(false);
     setSlashQuery("");
     setSlashActive(0);
+    closeSlashSubmenu();
+  };
+
+  const openSlashSubmenu = (index: number) => {
+    const item = slashCommandsRef.current[index];
+    if (!item || !isSlashGroup(item)) {
+      closeSlashSubmenu();
+      return;
+    }
+
+    slashActiveRef.current = index;
+    setSlashActive(index);
+    slashSubmenuIdRef.current = item.id;
+    slashSubActiveRef.current = 0;
+    setSlashSubmenuId(item.id);
+    setSlashSubActive(0);
   };
 
   const updateSlashMenu = (editor: EditorInstance) => {
@@ -286,12 +356,10 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       }
 
       const nextIndex = selection.index - match.query.length - 1;
-      const commands = filterSlashCommands(match.query);
+      const commands = getSlashMenuItems(match.query);
       const bounds = editor.getBounds(nextIndex);
       const container = editor.root.parentElement;
-      const shell = editorShellRef.current;
       const containerRect = container?.getBoundingClientRect();
-      const shellRect = shell?.getBoundingClientRect();
       const queryChanged = slashQueryRef.current !== match.query;
       const wasOpen = slashOpenRef.current;
 
@@ -302,23 +370,250 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       if (queryChanged || !wasOpen) {
         slashActiveRef.current = 0;
         setSlashActive(0);
+        slashSubmenuIdRef.current = null;
+        slashSubActiveRef.current = 0;
+        setSlashSubmenuId(null);
+        setSlashSubActive(0);
       }
       setSlashOpen(true);
       setSlashQuery(match.query);
       setSlashPosition({
-        top:
-          (containerRect && shellRect
-            ? containerRect.top - shellRect.top
-            : 0) + bounds.bottom + 8,
-        left:
-          (containerRect && shellRect
-            ? containerRect.left - shellRect.left
-            : 0) + bounds.left,
+        top: (containerRect?.top || 0) + bounds.bottom + 8,
+        left: (containerRect?.left || 0) + bounds.left,
       });
     }, 0);
   };
 
   updateSlashMenuRef.current = updateSlashMenu;
+
+  const closeSelectionAssistMenu = () => {
+    setSelectionAssistOpen(false);
+  };
+
+  const updateSelectionAssistMenu = (editor: EditorInstance) => {
+    if (
+      tableEditingRef.current ||
+      slashOpenRef.current ||
+      assistOpen
+    ) {
+      closeSelectionAssistMenu();
+      return;
+    }
+
+    const selection = editor.getSelection();
+    if (!selection || !selection.length) {
+      closeSelectionAssistMenu();
+      return;
+    }
+
+    const selectedText = editor
+      .getText(selection.index, selection.length)
+      .replace(/\n$/, "")
+      .trim();
+    if (!selectedText) {
+      closeSelectionAssistMenu();
+      return;
+    }
+
+    const bounds = editor.getBounds(selection.index, selection.length);
+    const container = editor.root.parentElement;
+    const containerRect = container?.getBoundingClientRect();
+    const menuWidth = 208;
+    const left = Math.min(
+      (containerRect?.left || 0) + bounds.left,
+      window.innerWidth - menuWidth - 8
+    );
+
+    setSelectionAssistPosition({
+      top: (containerRect?.top || 0) + bounds.bottom + 8,
+      left: Math.max(8, left),
+    });
+    setSelectionAssistOpen(true);
+  };
+
+  updateSelectionAssistMenuRef.current = updateSelectionAssistMenu;
+
+  const closeWritingAssist = () => {
+    assistAbortRef.current?.abort();
+    assistAbortRef.current = null;
+    setAssistOpen(false);
+    setAssistLoading(false);
+    setAssistResult("");
+    setAssistError("");
+  };
+
+  const generateWritingAssist = async (
+    action = assistAction,
+    tone = assistTone,
+    text = assistOriginal
+  ) => {
+    if (!text.trim()) {
+      setAssistError("Add some text before using writing assist.");
+      return;
+    }
+
+    assistAbortRef.current?.abort();
+    const controller = new AbortController();
+    assistAbortRef.current = controller;
+    setAssistLoading(true);
+    setAssistError("");
+    setAssistResult("");
+
+    try {
+      const next = await requestWritingAssist(
+        {
+          action,
+          text,
+          tone: action === "tone" ? tone : undefined,
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      setAssistResult(next);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setAssistError(
+        error instanceof Error ? error.message : "Writing assist failed."
+      );
+    } finally {
+      if (assistAbortRef.current === controller) {
+        assistAbortRef.current = null;
+        setAssistLoading(false);
+      }
+    }
+  };
+
+  const applyAssistAction = (
+    action: WritingAssistAction,
+    autoGenerate = false
+  ) => {
+    const editor = getEditor();
+    if (!editor) return;
+
+    const snapshot = assistSnapshotRef.current;
+    const { selection, selectedText, noteText, hasEmbeds, noteLength } =
+      snapshot;
+
+    let mode: "continue" | "selection" | "note" = "note";
+    let original = noteText;
+    let scopeLabel = "This will use the current note.";
+    let range = { index: 0, length: noteLength };
+    let error = "";
+
+    if (action === "continue") {
+      const cursor = selection.index + selection.length;
+      original = editor.getText(0, cursor).replace(/\n$/, "") || noteText;
+      mode = "continue";
+      range = { index: cursor, length: 0 };
+      scopeLabel = "This will continue from the cursor.";
+      if (!original.trim()) {
+        error = "Add some text before using writing assist.";
+        original = "";
+      }
+    } else if (selectedText.trim()) {
+      original = selectedText;
+      mode = "selection";
+      range = selection;
+      scopeLabel = "This will replace the selected text.";
+    } else if (hasEmbeds) {
+      original = "";
+      error =
+        "Select the text you want to change. This note includes media or a table.";
+      scopeLabel = "Select text before using writing assist.";
+    } else if (!noteText.trim()) {
+      original = "";
+      error = "Add some text before using writing assist.";
+    }
+
+    assistModeRef.current = mode;
+    assistRangeRef.current = range;
+    setAssistAction(action);
+    setAssistOriginal(original);
+    setAssistResult("");
+    setAssistError(error);
+    setAssistScopeLabel(scopeLabel);
+    setAssistOpen(true);
+
+    if (autoGenerate && original.trim() && !error) {
+      void generateWritingAssist(action, assistTone, original);
+    }
+  };
+
+  const openWritingAssist = (
+    action: WritingAssistAction = "rewrite",
+    autoGenerate = false
+  ) => {
+    const editor = getEditor();
+    if (!editor) return;
+
+    const selection = editor.getSelection() || {
+      index: Math.max(editor.getLength() - 1, 0),
+      length: 0,
+    };
+    const selectedText =
+      selection.length > 0
+        ? editor.getText(selection.index, selection.length).replace(/\n$/, "")
+        : "";
+
+    assistSnapshotRef.current = {
+      selection,
+      noteText: getPlainEditorText(editor),
+      selectedText,
+      hasEmbeds: Boolean(editor.root.querySelector(NOTE_EMBED_SELECTOR)),
+      noteLength: Math.max(editor.getLength() - 1, 0),
+    };
+
+    closeSelectionAssistMenu();
+    applyAssistAction(action, autoGenerate);
+  };
+
+  const acceptWritingAssist = () => {
+    const editor = getEditor();
+    if (!editor || !assistResult.trim()) return;
+
+    const mode = assistModeRef.current;
+    const range = assistRangeRef.current;
+    let inserted = assistResult;
+    let nextText = assistResult;
+
+    if (mode === "continue") {
+      const needsSpace =
+        range.index > 0 && !/\s$/.test(editor.getText(range.index - 1, 1));
+      inserted = needsSpace ? ` ${assistResult}` : assistResult;
+      nextText = `${editor.getText(0, range.index)}${inserted}${editor.getText(
+        range.index
+      )}`;
+    } else if (mode === "selection") {
+      nextText = `${editor.getText(0, range.index)}${assistResult}${editor.getText(
+        range.index + range.length
+      )}`;
+    }
+
+    if (getWordsCount(nextText) > TEXT_LIMIT) {
+      setAssistError("This suggestion would go over the 1,000-word limit.");
+      return;
+    }
+
+    if (mode === "continue") {
+      editor.insertText(range.index, inserted, "user");
+      editor.setSelection(range.index + inserted.length, 0);
+    } else if (mode === "selection") {
+      editor.deleteText(range.index, range.length, "user");
+      editor.insertText(range.index, assistResult, "user");
+      editor.setSelection(range.index + assistResult.length, 0);
+    } else {
+      const length = Math.max(editor.getLength() - 1, 0);
+      editor.deleteText(0, length, "user");
+      editor.insertText(0, assistResult, "user");
+      editor.setSelection(assistResult.length, 0);
+    }
+
+    const html = getEditorHtml(editor);
+    setQuillValue(html);
+    onChange(html);
+    syncStats(editor);
+    closeWritingAssist();
+  };
 
   const applySlashCommand = (command: SlashCommand) => {
     const editor = getEditor();
@@ -455,6 +750,24 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       case "redo":
         editor.history.redo();
         break;
+      case "assist-continue":
+        openWritingAssist("continue", true);
+        break;
+      case "assist-rewrite":
+        openWritingAssist("rewrite", true);
+        break;
+      case "assist-shorten":
+        openWritingAssist("shorten", true);
+        break;
+      case "assist-expand":
+        openWritingAssist("expand", true);
+        break;
+      case "assist-grammar":
+        openWritingAssist("grammar", true);
+        break;
+      case "assist-tone":
+        openWritingAssist("tone");
+        break;
       default:
         break;
     }
@@ -493,6 +806,12 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
       setQuillValue(value);
     }
   }, [value]);
+
+  useEffect(() => {
+    return () => {
+      assistAbortRef.current?.abort();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const editor = getEditor();
@@ -552,6 +871,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
 
       const onSelectionChange = () => {
         updateSlashMenuRef.current(editor);
+        updateSelectionAssistMenuRef.current(editor);
       };
 
       editor.root.addEventListener("table-focus", onTableFocus);
@@ -599,40 +919,108 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
   }, []);
 
   useEffect(() => {
+    const onViewportChange = () => {
+      const editor = getEditor();
+      if (!editor) return;
+      if (slashOpenRef.current) updateSlashMenuRef.current(editor);
+      updateSelectionAssistMenuRef.current(editor);
+    };
+
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const onSlashKeyDown = (event: KeyboardEvent) => {
       if (!slashOpenRef.current) return;
 
       const commands = slashCommandsRef.current;
+      const activeItem = commands[slashActiveRef.current];
+      const submenuOpen = Boolean(slashSubmenuIdRef.current);
+      const submenuChildren =
+        activeItem && isSlashGroup(activeItem) ? activeItem.children : [];
+
       if (event.key === "ArrowDown") {
         event.preventDefault();
+        if (submenuOpen && submenuChildren.length) {
+          const next = (slashSubActiveRef.current + 1) % submenuChildren.length;
+          slashSubActiveRef.current = next;
+          setSlashSubActive(next);
+          return;
+        }
         const next = commands.length
           ? (slashActiveRef.current + 1) % commands.length
           : 0;
         slashActiveRef.current = next;
         setSlashActive(next);
+        closeSlashSubmenu();
         return;
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
+        if (submenuOpen && submenuChildren.length) {
+          const next =
+            (slashSubActiveRef.current - 1 + submenuChildren.length) %
+            submenuChildren.length;
+          slashSubActiveRef.current = next;
+          setSlashSubActive(next);
+          return;
+        }
         const next = commands.length
           ? (slashActiveRef.current - 1 + commands.length) % commands.length
           : 0;
         slashActiveRef.current = next;
         setSlashActive(next);
+        closeSlashSubmenu();
+        return;
+      }
+
+      if (event.key === "ArrowRight") {
+        if (activeItem && isSlashGroup(activeItem)) {
+          event.preventDefault();
+          openSlashSubmenu(slashActiveRef.current);
+        }
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        if (submenuOpen) {
+          event.preventDefault();
+          closeSlashSubmenu();
+        }
         return;
       }
 
       if (event.key === "Enter" || event.key === "Tab") {
         event.preventDefault();
-        const command = commands[slashActiveRef.current];
-        if (command) applySlashCommandRef.current(command);
-        else closeSlashMenu();
+        if (submenuOpen && submenuChildren.length) {
+          const command = submenuChildren[slashSubActiveRef.current];
+          if (command) applySlashCommandRef.current(command);
+          return;
+        }
+        if (activeItem && isSlashGroup(activeItem)) {
+          openSlashSubmenu(slashActiveRef.current);
+          return;
+        }
+        if (activeItem && !isSlashGroup(activeItem)) {
+          applySlashCommandRef.current(activeItem);
+          return;
+        }
+        closeSlashMenu();
         return;
       }
 
       if (event.key === "Escape") {
         event.preventDefault();
+        if (submenuOpen) {
+          closeSlashSubmenu();
+          return;
+        }
         closeSlashMenu();
       }
     };
@@ -858,9 +1246,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
     return true;
   };
 
-  const visibleSlashCommands = slashOpen
-    ? filterSlashCommands(slashQuery)
-    : [];
+  const visibleSlashCommands = slashOpen ? getSlashMenuItems(slashQuery) : [];
 
   return (
     <div className="relative" ref={editorShellRef}>
@@ -871,6 +1257,7 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         onInsertTable={() => insertTable(quillRef)}
         onSocialEmbed={() => setSocialMediaEmbedModalOpen(true)}
         onLinkPreview={() => setLinkPreviewOpen(true)}
+        onWritingAssist={() => openWritingAssist()}
       />
 
       {findOpen && (
@@ -943,14 +1330,32 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
           onChange={handleEditorChange}
         />
 
+        {selectionAssistOpen && !slashOpen && !assistOpen && (
+          <SelectionAssistMenu
+            position={selectionAssistPosition}
+            onSelect={(action) => {
+              openWritingAssist(action, action !== "tone");
+            }}
+          />
+        )}
+
         {slashOpen && (
           <SlashCommandMenu
-            commands={visibleSlashCommands}
+            items={visibleSlashCommands}
             activeIndex={slashActive}
+            submenuId={slashSubmenuId}
+            subActiveIndex={slashSubActive}
             position={slashPosition}
             onHover={(index) => {
               slashActiveRef.current = index;
               setSlashActive(index);
+              const item = slashCommandsRef.current[index];
+              if (!item || !isSlashGroup(item)) closeSlashSubmenu();
+            }}
+            onOpenSubmenu={openSlashSubmenu}
+            onHoverSub={(index) => {
+              slashSubActiveRef.current = index;
+              setSlashSubActive(index);
             }}
             onSelect={applySlashCommand}
           />
@@ -1014,6 +1419,30 @@ const RichTextEditor: React.FC<RichTextEditorType> = ({ value, onChange }) => {
         handleEmbedImage={handleEmbedImage}
         imageUploadModalOpen={imageUploadModalOpen}
         setImageUploadModalOpen={handleImageModalOpen}
+      />
+
+      <WritingAssistModal
+        open={assistOpen}
+        action={assistAction}
+        tone={assistTone}
+        scopeLabel={assistScopeLabel}
+        original={assistOriginal}
+        result={assistResult}
+        loading={assistLoading}
+        error={assistError}
+        onActionChange={(next) => {
+          applyAssistAction(next);
+        }}
+        onToneChange={(next) => {
+          setAssistTone(next);
+          setAssistResult("");
+          setAssistError("");
+        }}
+        onGenerate={() => {
+          void generateWritingAssist();
+        }}
+        onAccept={acceptWritingAssist}
+        onClose={closeWritingAssist}
       />
 
       <LinkPreviewModal
